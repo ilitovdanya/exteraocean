@@ -37,7 +37,7 @@
     <string name="WeatherPill">Meteo</string>
     <string name="WeatherSettingsInfo">Scegli come determinare la posizione per il meteo nella ricerca.</string>
     <string name="WeatherLocation">Rilevamento della posizione</string>
-    <string name="WeatherLocationPermissionNo">exteraGram ha bisogno di accedere alla tua posizione per visualizzare il meteo.</string>
+    <string name="WeatherLocationPermissionNo">ExteraOcean ha bisogno di accedere alla tua posizione per visualizzare il meteo.</string>
     <string name="WeatherLocationPermissionGrant">Autorizza</string>
     <string name="WeatherLocationServicesEnable">Attiva localizzazione</string>
     <string name="WeatherPillTopInfo">Impostazioni meteo per le pillole di ricerca.</string>
@@ -348,7 +348,7 @@
     <string name="PauseOnMinimize">Pausa automatica</string>
     <string name="PauseOnMinimizeVoice">Messaggi vocali</string>
     <string name="PauseOnMinimizeRound">Videomessaggi rotondi</string>
-    <string name="PauseOnMinimizeInfo">Mette in pausa la riproduzione quando il dispositivo è bloccato o exteraGram è minimizzato.</string>
+    <string name="PauseOnMinimizeInfo">Mette in pausa la riproduzione quando il dispositivo è bloccato o ExteraOcean è minimizzato.</string>
     <string name="SwipeToPip">Trascina giù per PiP</string>
     <string name="UnmuteWithVolumeButtons">Ripristina audio con tasti</string>
     <string name="UnmuteWithVolumeButtonsInfo">La pressione di un tasto volume ripristinerà l\'audio del video invece di modificare il volume di sistema.</string>
@@ -376,8 +376,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Elimina account</string>
     <string name="ResetSettings">Resetta impostazioni</string>
-    <string name="ResetPreferences">Le impostazioni predefinite di **exteraGram** sono state ripristinate.</string>
-    <string name="ResetPreferencesInfo">Vuoi davvero riportare le impostazioni di **exteraGram** ai loro valori predefiniti?</string>
+    <string name="ResetPreferences">Le impostazioni predefinite di **ExteraOcean** sono state ripristinate.</string>
+    <string name="ResetPreferencesInfo">Vuoi davvero riportare le impostazioni di **ExteraOcean** ai loro valori predefiniti?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Sostieni lo sviluppo di exteraGram</string>
     <string name="SupportDevelopmentInfo">Sostenendo il progetto, non solo contribuisci al suo sviluppo, ma ottieni anche un distintivo unico.</string>
@@ -397,7 +397,7 @@
     <string name="BoostyInfo">Supporta **exteraGram** su **Boosty**.</string>
     <string name="BoostyInfo2">Grazie per il tuo sostegno!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">L\'installazione dei plugin è disponibile solo nella versione **Full** di **exteraGram**.</string>
+    <string name="PluginsNotSupported">L\'installazione dei plugin è disponibile solo nella versione **Full** di **ExteraOcean**.</string>
     <string name="Plugins">Plug-in</string>
     <string name="PluginsEngine">Plug-in</string>
     <string name="EnablePluginsEngine">Abilita i plug-in</string>
@@ -488,7 +488,7 @@
     <string name="AreYouSureToLogin">Vuoi davvero accedere a questo account da un altro dispositivo?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Pagina bloccata</string>
-    <string name="PageBlockedDescription">exteraGram ha impedito il caricamento della pagina seguente:\n**%1$s**</string>
+    <string name="PageBlockedDescription">ExteraOcean ha impedito il caricamento della pagina seguente:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Torna indietro</string>
     <string name="BlockedRequests_other">%1$d bloccato</string>
     <string name="AdBlockFiltersLoading">Caricamento Filtri…</string>
@@ -519,7 +519,7 @@
     <string name="EmojiSavedHint">Emoji salvata come immagine.</string>
     <string name="GifGallerySavedHint">GIF salvata nella galleria.</string>
     <string name="MutualContactInfo">Contatto reciproco.</string>
-    <string name="LocalPremiumEmojiHint">Non hai un abbonamento **Telegram Premium**, quindi solo gli utenti di **exteraGram** vedranno questa emoji.</string>
+    <string name="LocalPremiumEmojiHint">Non hai un abbonamento **Telegram Premium**, quindi solo gli utenti di **ExteraOcean** vedranno questa emoji.</string>
     <!-- Main Tabs -->
     <string name="HideContactsTab">Nascondi la scheda Contatti</string>
     <string name="ShowContactsTab">Mostra la scheda Contatti</string>

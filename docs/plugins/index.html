@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Плагины ExteraOcean — документация</title>
+<meta name="description" content="Документация по плагинам ExteraOcean: установка, первый плагин, хуки, настройки, API и публикация.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--bg2:#f5f8fc;--card:#ffffff;--text:#0f1b2d;--muted:#5b6b80;--line:#e3e9f1;
+  --accent:#2a8df0;--accent-soft:#e8f2fe;--code-bg:#0f1b2d;--code-text:#e6edf7;--inline-bg:#eef3f9;
+  --warn-bg:#fff7e6;--warn-line:#f5c063;--ok-bg:#ebf8f0;--ok-line:#58c189;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c131d;--bg2:#111a26;--card:#131e2b;--text:#e6edf7;--muted:#93a3b8;--line:#223044;
+    --accent:#4aa3ff;--accent-soft:#16283d;--code-bg:#08101a;--code-text:#e6edf7;--inline-bg:#1a2738;
+    --warn-bg:#2a2112;--warn-line:#8a6a2a;--ok-bg:#10261b;--ok-line:#2f7a52;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c131d;--bg2:#111a26;--card:#131e2b;--text:#e6edf7;--muted:#93a3b8;--line:#223044;
+  --accent:#4aa3ff;--accent-soft:#16283d;--code-bg:#08101a;--code-text:#e6edf7;--inline-bg:#1a2738;
+  --warn-bg:#2a2112;--warn-line:#8a6a2a;--ok-bg:#10261b;--ok-line:#2f7a52;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;height:60px;padding:0 20px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--text);font-size:17px}
+.brand img{width:30px;height:30px;border-radius:9px}
+.brand small{font-weight:500;color:var(--muted);font-size:14px}
+.spacer{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--muted);font:600 13px Inter,sans-serif;padding:7px 11px;cursor:pointer}
+.seg button.on{background:var(--accent);color:#fff}
+.iconbtn{border:1px solid var(--line);background:transparent;color:var(--text);width:36px;height:34px;border-radius:10px;cursor:pointer;font-size:16px}
+.menubtn{display:none}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1240px;margin:0 auto}
+nav.side{position:sticky;top:60px;height:calc(100vh - 60px);overflow:auto;padding:22px 14px 40px 20px;border-right:1px solid var(--line)}
+nav.side .grp{font:700 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 10px 6px}
+nav.side a{display:block;padding:6px 10px;border-radius:8px;color:var(--text);font-size:14.5px}
+nav.side a:hover{background:var(--bg2);text-decoration:none}
+nav.side a.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+main{padding:34px 48px 120px;min-width:0}
+.hero{padding:26px 28px;border-radius:20px;background:linear-gradient(135deg,#2a8df0,#5aaaf6);color:#fff;margin-bottom:34px;display:flex;gap:22px;align-items:center}
+.hero img{width:76px;height:76px;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.18);flex:none}
+.hero h1{margin:0 0 6px;font-size:30px;line-height:1.2}
+.hero p{margin:0;opacity:.93}
+section{margin-bottom:54px}
+h2{font-size:26px;line-height:1.25;margin:0 0 14px;padding-top:6px}
+h3{font-size:19px;margin:28px 0 10px}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px;padding-left:22px}
+li{margin:4px 0}
+code{font:500 .88em "JetBrains Mono",ui-monospace,monospace;background:var(--inline-bg);padding:2px 6px;border-radius:6px}
+pre{position:relative;margin:0 0 18px;background:var(--code-bg);color:var(--code-text);border-radius:14px;padding:16px 18px;overflow:auto;font:13.5px/1.6 "JetBrains Mono",ui-monospace,monospace}
+pre code{background:none;padding:0;font:inherit;color:inherit}
+pre .copy{position:absolute;top:8px;right:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#cfe0f5;border-radius:8px;font:600 12px Inter,sans-serif;padding:4px 9px;cursor:pointer;opacity:.75}
+pre .copy:hover{opacity:1}
+.k{color:#ff8fb1}.s{color:#a5e3a0}.c{color:#7f8ea3;font-style:italic}.f{color:#7cc4ff}.n{color:#ffcf7a}
+table{width:100%;border-collapse:collapse;margin:0 0 18px;font-size:14.5px;display:block;overflow-x:auto}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--bg2);font-weight:600;white-space:nowrap}
+td code{white-space:nowrap}
+.note{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:10px;margin:0 0 18px}
+.warn{border-left-color:var(--warn-line);background:var(--warn-bg)}
+.ok{border-left-color:var(--ok-line);background:var(--ok-bg)}
+.note p:last-child{margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:0 0 18px}
+.card{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 16px}
+.card b{display:block;margin-bottom:4px}
+.card span{color:var(--muted);font-size:14px}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding-left:40px;margin:12px 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:27px;height:27px;border-radius:50%;background:var(--accent);color:#fff;font:700 13px/27px Inter,sans-serif;text-align:center}
+footer{color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:22px}
+[data-l]{display:none}
+html[lang="ru"] [data-l="ru"],html[lang="en"] [data-l="en"]{display:revert}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  nav.side{position:fixed;top:60px;left:0;bottom:0;width:280px;height:auto;background:var(--bg);z-index:30;transform:translateX(-100%);transition:transform .2s;border-right:1px solid var(--line)}
+  body.nav-open nav.side{transform:none}
+  .menubtn{display:inline-block}
+  main{padding:24px 16px 90px}
+  .hero{flex-direction:column;align-items:flex-start;padding:22px}
+  .hero h1{font-size:25px}
+  .brand small{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="iconbtn menubtn" id="menuBtn" aria-label="Menu">☰</button>
+  <a class="brand" href="#top"><img src="icon.png" alt=""><span>ExteraOcean</span><small data-l="ru">· плагины</small><small data-l="en">· plugins</small></a>
+  <div class="spacer"></div>
+  <div class="seg" role="group" aria-label="Language"><button data-set-lang="ru">RU</button><button data-set-lang="en">EN</button></div>
+  <button class="iconbtn" id="themeBtn" aria-label="Theme">◐</button>
+</header>
+
+<div class="layout">
+<nav class="side" id="side">
+  <div class="grp"><span data-l="ru">Начало</span><span data-l="en">Getting started</span></div>
+  <a href="#intro"><span data-l="ru">Что такое плагины</span><span data-l="en">What plugins are</span></a>
+  <a href="#install"><span data-l="ru">Установка плагина</span><span data-l="en">Installing a plugin</span></a>
+  <a href="#quickstart"><span data-l="ru">Первый плагин за 5 минут</span><span data-l="en">First plugin in 5 minutes</span></a>
+  <a href="#metadata"><span data-l="ru">Метаданные</span><span data-l="en">Metadata</span></a>
+  <a href="#lifecycle"><span data-l="ru">Жизненный цикл</span><span data-l="en">Lifecycle</span></a>
+  <div class="grp"><span data-l="ru">Возможности</span><span data-l="en">Features</span></div>
+  <a href="#settings"><span data-l="ru">Настройки плагина</span><span data-l="en">Plugin settings</span></a>
+  <a href="#send-hook"><span data-l="ru">Перехват отправки</span><span data-l="en">Outgoing message hook</span></a>
+  <a href="#request-hooks"><span data-l="ru">Хуки запросов и апдейтов</span><span data-l="en">Request &amp; update hooks</span></a>
+  <a href="#menu"><span data-l="ru">Пункты меню</span><span data-l="en">Menu items</span></a>
+  <a href="#method-hooks"><span data-l="ru">Хуки Java-методов</span><span data-l="en">Java method hooks</span></a>
+  <a href="#partial-hooks"><span data-l="ru">Частичные хуки</span><span data-l="en">Partial hooks</span></a>
+  <div class="grp"><span data-l="ru">Справочник</span><span data-l="en">Reference</span></div>
+  <a href="#client"><span data-l="ru">client_utils</span><span data-l="en">client_utils</span></a>
+  <a href="#hook-utils"><span data-l="ru">hook_utils</span><span data-l="en">hook_utils</span></a>
+  <a href="#ui"><span data-l="ru">Интерфейс: уведомления и диалоги</span><span data-l="en">UI: bulletins &amp; dialogs</span></a>
+  <a href="#logging"><span data-l="ru">Логи и отладка</span><span data-l="en">Logging &amp; debugging</span></a>
+  <a href="#requirements"><span data-l="ru">Библиотеки pip</span><span data-l="en">pip libraries</span></a>
+  <div class="grp"><span data-l="ru">Распространение</span><span data-l="en">Distribution</span></div>
+  <a href="#publish"><span data-l="ru">Публикация и каталог</span><span data-l="en">Publishing &amp; catalog</span></a>
+  <a href="#security"><span data-l="ru">Безопасность</span><span data-l="en">Security</span></a>
+  <a href="#extera"><span data-l="ru">Совместимость с exteraGram</span><span data-l="en">exteraGram compatibility</span></a>
+  <a href="#faq"><span data-l="ru">Вопросы и ответы</span><span data-l="en">FAQ</span></a>
+</nav>
+
+<main id="top">
+  <div class="hero">
+    <img src="icon.png" alt="">
+    <div>
+      <h1 data-l="ru">Плагины ExteraOcean</h1>
+      <h1 data-l="en">ExteraOcean plugins</h1>
+      <p data-l="ru">Пишите на Python расширения, которые меняют поведение и интерфейс клиента OceanGram: команды, автоответы, свои кнопки, перехват запросов и любых методов приложения.</p>
+      <p data-l="en">Write Python extensions that change how the OceanGram client behaves and looks: commands, auto-replies, custom buttons, request interception and hooks into any method of the app.</p>
+    </div>
+  </div>
+
+  <!-- INTRO -->
+  <section id="intro">
+    <h2 data-l="ru">Что такое плагины</h2>
+    <h2 data-l="en">What plugins are</h2>
+    <div data-l="ru">
+      <p>Плагин — это один файл <code>.plugin</code> с кодом на Python 3.11. Приложение ExteraOcean (сборка <b>full</b>) содержит встроенный интерпретатор Python и SDK, поэтому плагин работает прямо на телефоне, без сервера и без компьютера.</p>
+      <div class="cards">
+        <div class="card"><b>Хуки сообщений</b><span>Меняйте или отменяйте исходящие сообщения, делайте свои команды вроде <code>.calc 2+2</code>.</span></div>
+        <div class="card"><b>Хуки запросов</b><span>Перехватывайте любые MTProto-запросы, ответы и апдейты сервера.</span></div>
+        <div class="card"><b>Хуки методов</b><span>Вклинивайтесь в любой Java-метод клиента: до, после или вместо него.</span></div>
+        <div class="card"><b>Интерфейс</b><span>Свои пункты меню, страница настроек, диалоги и всплывающие уведомления.</span></div>
+      </div>
+      <p>SDK совместим с плагинами exteraGram. Большинство готовых плагинов от их сообщества устанавливаются и работают без изменений (подробности — в разделе <a href="#extera">Совместимость</a>).</p>
+    </div>
+    <div data-l="en">
+      <p>A plugin is a single <code>.plugin</code> file with Python 3.11 code. The ExteraOcean app (<b>full</b> build) ships an embedded Python interpreter and the SDK, so plugins run right on the phone, with no server or computer involved.</p>
+      <div class="cards">
+        <div class="card"><b>Message hooks</b><span>Change or cancel outgoing messages, build your own commands like <code>.calc 2+2</code>.</span></div>
+        <div class="card"><b>Request hooks</b><span>Intercept any MTProto request, response and server update.</span></div>
+        <div class="card"><b>Method hooks</b><span>Hook any Java method of the client: before, after or instead of it.</span></div>
+        <div class="card"><b>UI</b><span>Custom menu items, a settings page, dialogs and bulletins.</span></div>
+      </div>
+      <p>The SDK is compatible with exteraGram plugins. Most existing community plugins install and work unchanged (see <a href="#extera">Compatibility</a>).</p>
+    </div>
+  </section>
+
+  <!-- INSTALL -->
+  <section id="install">
+    <h2 data-l="ru">Установка плагина</h2>
+    <h2 data-l="en">Installing a plugin</h2>
+    <div data-l="ru">
+      <ol class="steps">
+        <li>Откройте <b>Настройки → ExteraOcean → Плагины</b> и включите плагины, если они выключены.</li>
+        <li>Получите файл <code>.plugin</code>: из канала с плагинами, от друга или отправьте его себе в <b>Избранное</b>.</li>
+        <li>Нажмите на файл в чате. Откроется окно с названием, автором, версией и описанием плагина.</li>
+        <li>Нажмите <b>Установить</b>. Плагин сразу включится; его настройки появятся в списке плагинов.</li>
+      </ol>
+      <p>Плагины также можно ставить из <b>каталога</b> (вкладка репозиториев в разделе плагинов): добавьте канал-репозиторий OceanGram или GitHub-репозиторий с файлом <code>extera-plugins.json</code>, и приложение будет показывать его плагины и обновления.</p>
+      <div class="note warn"><p>Плагин работает с правами приложения: видит ваши чаты и может отправлять сообщения от вашего имени. Ставьте плагины только из источников, которым доверяете. Перед установкой приложение проверяет код встроенным анализатором и предупреждает об опасных действиях.</p></div>
+    </div>
+    <div data-l="en">
+      <ol class="steps">
+        <li>Open <b>Settings → ExteraOcean → Plugins</b> and turn plugins on if they are off.</li>
+        <li>Get a <code>.plugin</code> file: from a plugin channel, from a friend, or send it to your <b>Saved Messages</b>.</li>
+        <li>Tap the file in the chat. A sheet shows the plugin name, author, version and description.</li>
+        <li>Tap <b>Install</b>. The plugin is enabled right away and its settings appear in the plugin list.</li>
+      </ol>
+      <p>You can also install from the <b>catalog</b> (the repositories tab of the plugins section): add an OceanGram repository channel or a GitHub repository with an <code>extera-plugins.json</code> file, and the app lists its plugins and updates.</p>
+      <div class="note warn"><p>A plugin runs with the app's permissions: it sees your chats and can send messages as you. Install plugins only from sources you trust. Before installing, the app checks the code with a built-in analyzer and warns about dangerous actions.</p></div>
+    </div>
+  </section>
+
+  <!-- QUICKSTART -->
+  <section id="quickstart">
+    <h2 data-l="ru">Первый плагин за 5 минут</h2>
+    <h2 data-l="en">First plugin in 5 minutes</h2>
+    <p data-l="ru">Сделаем команду <code>.hello</code>: когда вы отправляете её в любой чат, вместо неё уходит приветствие с текущим временем.</p>
+    <p data-l="en">Let's build a <code>.hello</code> command: when you send it to any chat, a greeting with the current time is sent instead.</p>
+    <p data-l="ru"><b>1.</b> Создайте файл <code>hello.plugin</code> (это обычный Python-файл) с таким кодом:</p>
+    <p data-l="en"><b>1.</b> Create <code>hello.plugin</code> (a regular Python file) with this code:</p>
+<pre><code><span class="k">from</span> datetime <span class="k">import</span> datetime
+<span class="k">from</span> base_plugin <span class="k">import</span> BasePlugin, HookResult, HookStrategy
+
+__id__ = <span class="s">"hello_command"</span>
+__name__ = <span class="s">"Hello"</span>
+__description__ = <span class="s">"Sends a greeting for the .hello command"</span>
+__author__ = <span class="s">"@your_username"</span>
+__version__ = <span class="s">"1.0.0"</span>
+__app_version__ = <span class="s">">=13.2.1"</span>
+
+
+<span class="k">class</span> <span class="f">HelloPlugin</span>(BasePlugin):
+    <span class="k">def</span> <span class="f">on_plugin_load</span>(self):
+        <span class="c"># ask the app to call on_send_message_hook for every outgoing message</span>
+        self.add_on_send_message_hook()
+
+    <span class="k">def</span> <span class="f">on_send_message_hook</span>(self, account, params):
+        text = params.message
+        <span class="k">if not</span> isinstance(text, str) <span class="k">or</span> text.strip() != <span class="s">".hello"</span>:
+            <span class="k">return</span> HookResult()  <span class="c"># not ours: leave the message untouched</span>
+
+        params.message = <span class="s">f"👋 Hello from ExteraOcean! It is {datetime.now():%H:%M}"</span>
+        <span class="k">return</span> HookResult(strategy=HookStrategy.MODIFY, params=params)
+</code></pre>
+    <p data-l="ru"><b>2.</b> Отправьте файл себе в <b>Избранное</b>, нажмите на него и выберите <b>Установить</b>.</p>
+    <p data-l="en"><b>2.</b> Send the file to your <b>Saved Messages</b>, tap it and choose <b>Install</b>.</p>
+    <p data-l="ru"><b>3.</b> Напишите в любой чат <code>.hello</code> — собеседник получит приветствие. Готово!</p>
+    <p data-l="en"><b>3.</b> Type <code>.hello</code> in any chat and your contact gets the greeting. Done!</p>
+    <div class="note ok" data-l="ru"><p>Главное правило: если хук не обрабатывает событие, возвращайте пустой <code>HookResult()</code>. Тогда приложение делает всё как обычно.</p></div>
+    <div class="note ok" data-l="en"><p>Golden rule: when a hook doesn't handle an event, return an empty <code>HookResult()</code>. The app then proceeds as usual.</p></div>
+  </section>
+
+  <!-- METADATA -->
+  <section id="metadata">
+    <h2 data-l="ru">Метаданные</h2>
+    <h2 data-l="en">Metadata</h2>
+    <p data-l="ru">Метаданные — это переменные уровня модуля в начале файла. Их значения должны быть простыми строковыми литералами: приложение читает их, не запуская код.</p>
+    <p data-l="en">Metadata are module-level variables at the top of the file. Their values must be plain string literals: the app reads them without running your code.</p>
+    <table>
+      <tr><th data-l="ru">Поле</th><th data-l="en">Field</th><th data-l="ru">Обязательно</th><th data-l="en">Required</th><th data-l="ru">Описание</th><th data-l="en">Description</th></tr>
+      <tr><td><code>__id__</code></td><td>✔</td><td><span data-l="ru">Уникальный идентификатор: латиница, цифры, <code>_</code> и <code>-</code>, начинается с буквы, 2–32 символа. После публикации не меняйте его — по нему работают обновления и настройки.</span><span data-l="en">Unique id: Latin letters, digits, <code>_</code> and <code>-</code>, starts with a letter, 2–32 characters. Never change it after release: updates and settings are keyed by it.</span></td></tr>
+      <tr><td><code>__name__</code></td><td>✔</td><td><span data-l="ru">Название в списке плагинов.</span><span data-l="en">Name shown in the plugin list.</span></td></tr>
+      <tr><td><code>__description__</code></td><td></td><td><span data-l="ru">Короткое описание. Поддерживает простую разметку.</span><span data-l="en">Short description. Simple markup is supported.</span></td></tr>
+      <tr><td><code>__author__</code></td><td></td><td><span data-l="ru">Автор, например <code>@username</code>.</span><span data-l="en">Author, e.g. <code>@username</code>.</span></td></tr>
+      <tr><td><code>__version__</code></td><td></td><td><span data-l="ru">Версия плагина, например <code>1.2.0</code>. Нужна для обновлений из каталога.</span><span data-l="en">Plugin version, e.g. <code>1.2.0</code>. Needed for catalog updates.</span></td></tr>
+      <tr><td><code>__icon__</code></td><td></td><td><span data-l="ru">Иконка из стикерпака: <code>ИмяПака/номер</code>, например <code>exteraPlugins/1</code>.</span><span data-l="en">Icon from a sticker pack: <code>PackName/index</code>, e.g. <code>exteraPlugins/1</code>.</span></td></tr>
+      <tr><td><code>__app_version__</code></td><td></td><td><span data-l="ru">Требование к версии приложения: <code>&gt;=13.2.1</code>. Операторы <code>&gt;=</code>, <code>&lt;=</code>, <code>==</code>. Старый вариант <code>__min_version__ = "13.0.0"</code> тоже понимается (как <code>&gt;=</code>).</span><span data-l="en">App version requirement: <code>&gt;=13.2.1</code>. Operators <code>&gt;=</code>, <code>&lt;=</code>, <code>==</code>. The legacy <code>__min_version__ = "13.0.0"</code> is still accepted (as <code>&gt;=</code>).</span></td></tr>
+      <tr><td><code>__sdk_version__</code></td><td></td><td><span data-l="ru">Требование к версии SDK, например <code>&gt;=1.4.6.4</code>.</span><span data-l="en">SDK version requirement, e.g. <code>&gt;=1.4.6.4</code>.</span></td></tr>
+      <tr><td><code>__requirements__</code></td><td></td><td><span data-l="ru">Библиотеки из PyPI через запятую, см. <a href="#requirements">Библиотеки pip</a>.</span><span data-l="en">Comma-separated PyPI packages, see <a href="#requirements">pip libraries</a>.</span></td></tr>
+      <tr><td><code>__category__</code></td><td></td><td><span data-l="ru">Категории для каталога через запятую.</span><span data-l="en">Comma-separated catalog categories.</span></td></tr>
+    </table>
+    <p data-l="ru">В файле должен быть ровно один класс-наследник <code>BasePlugin</code> — приложение найдёт его само.</p>
+    <p data-l="en">The file must contain exactly one subclass of <code>BasePlugin</code>; the app finds it automatically.</p>
+  </section>
+
+  <!-- LIFECYCLE -->
+  <section id="lifecycle">
+    <h2 data-l="ru">Жизненный цикл</h2>
+    <h2 data-l="en">Lifecycle</h2>
+    <table>
+      <tr><th data-l="ru">Метод</th><th data-l="en">Method</th><th data-l="ru">Когда вызывается</th><th data-l="en">When it is called</th></tr>
+      <tr><td><code>on_plugin_load(self)</code></td><td><span data-l="ru">Плагин включён (при установке, включении или старте приложения). Здесь регистрируют хуки и пункты меню.</span><span data-l="en">The plugin is enabled (install, toggle on, app start). Register hooks and menu items here.</span></td></tr>
+      <tr><td><code>on_plugin_unload(self)</code></td><td><span data-l="ru">Плагин выключен или удалён. Хуки, меню и файловые хуки снимаются автоматически — здесь освобождайте только свои ресурсы.</span><span data-l="en">The plugin is disabled or removed. Hooks, menu items and file hooks are removed automatically; release only your own resources here.</span></td></tr>
+      <tr><td><code>on_app_event(self, event_type)</code></td><td><span data-l="ru">События приложения: <code>AppEvent.START</code>, <code>STOP</code>, <code>PAUSE</code>, <code>RESUME</code>.</span><span data-l="en">App events: <code>AppEvent.START</code>, <code>STOP</code>, <code>PAUSE</code>, <code>RESUME</code>.</span></td></tr>
+      <tr><td><code>create_settings(self)</code></td><td><span data-l="ru">Пользователь открыл настройки плагина. Возвращает список элементов, см. <a href="#settings">Настройки</a>.</span><span data-l="en">The user opens the plugin settings. Returns a list of items, see <a href="#settings">Settings</a>.</span></td></tr>
+    </table>
+    <p data-l="ru">Для фоновых потоков используйте <code>self.stop_event</code> (<code>threading.Event</code>, срабатывает при выгрузке) и <code>self.register_cleanup(fn)</code> — функция будет вызвана при выключении плагина.</p>
+    <p data-l="en">For background threads use <code>self.stop_event</code> (a <code>threading.Event</code> set on unload) and <code>self.register_cleanup(fn)</code>, which is called when the plugin is disabled.</p>
+<pre><code><span class="k">import</span> threading
+<span class="k">from</span> base_plugin <span class="k">import</span> BasePlugin, AppEvent
+
+<span class="k">class</span> <span class="f">Ticker</span>(BasePlugin):
+    <span class="k">def</span> <span class="f">on_plugin_load</span>(self):
+        stop = self.stop_event
+        <span class="k">def</span> <span class="f">loop</span>():
+            <span class="k">while not</span> stop.wait(<span class="n">60</span>):      <span class="c"># wakes up every minute, exits on unload</span>
+                self.log(<span class="s">"still alive"</span>)
+        threading.Thread(target=loop, daemon=<span class="k">True</span>).start()
+
+    <span class="k">def</span> <span class="f">on_app_event</span>(self, event_type):
+        <span class="k">if</span> event_type == AppEvent.RESUME:
+            self.log(<span class="s">"app is back on screen"</span>)
+</code></pre>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings">
+    <h2 data-l="ru">Настройки плагина</h2>
+    <h2 data-l="en">Plugin settings</h2>
+    <p data-l="ru">Верните из <code>create_settings</code> список элементов из модуля <code>ui.settings</code>. Значения сохраняются автоматически по ключу <code>key</code>; читайте их через <code>self.get_setting(key, default)</code>.</p>
+    <p data-l="en">Return a list of <code>ui.settings</code> items from <code>create_settings</code>. Values are stored automatically under <code>key</code>; read them with <code>self.get_setting(key, default)</code>.</p>
+<pre><code><span class="k">from</span> base_plugin <span class="k">import</span> BasePlugin
+<span class="k">from</span> ui.settings <span class="k">import</span> Header, Switch, Selector, Input, Text, Divider
+
+<span class="k">class</span> <span class="f">AutoReply</span>(BasePlugin):
+    <span class="k">def</span> <span class="f">create_settings</span>(self):
+        <span class="k">return</span> [
+            Header(text=<span class="s">"Auto-reply"</span>),
+            Switch(key=<span class="s">"enabled"</span>, text=<span class="s">"Enabled"</span>, default=<span class="k">True</span>, icon=<span class="s">"msg_settings"</span>),
+            Input(key=<span class="s">"reply"</span>, text=<span class="s">"Reply text"</span>, default=<span class="s">"I'm busy, will answer later"</span>),
+            Selector(key=<span class="s">"mode"</span>, text=<span class="s">"Reply to"</span>, default=<span class="n">0</span>,
+                     items=[<span class="s">"Everyone"</span>, <span class="s">"Contacts only"</span>]),
+            Divider(text=<span class="s">"Works only in private chats"</span>),
+            Text(text=<span class="s">"Reset"</span>, red=<span class="k">True</span>, on_click=<span class="k">lambda</span> view: self.set_setting(<span class="s">"reply"</span>, <span class="s">""</span>, reload_settings=<span class="k">True</span>)),
+        ]
+
+    <span class="k">def</span> <span class="f">is_enabled</span>(self):
+        <span class="k">return</span> self.get_setting(<span class="s">"enabled"</span>, <span class="k">True</span>)
+</code></pre>
+    <table>
+      <tr><th data-l="ru">Элемент</th><th data-l="en">Item</th><th data-l="ru">Поля</th><th data-l="en">Fields</th></tr>
+      <tr><td><code>Header</code></td><td><code>text</code></td></tr>
+      <tr><td><code>Switch</code></td><td><code>key, text, default: bool, subtext, icon, on_change(bool)</code></td></tr>
+      <tr><td><code>Selector</code></td><td><code>key, text, default: int, items: list[str], icon, on_change(int)</code></td></tr>
+      <tr><td><code>Input</code></td><td><code>key, text, default: str, subtext, icon, on_change(str)</code></td></tr>
+      <tr><td><code>EditText</code></td><td><code>key, hint, default, multiline, max_length, mask, on_change(str)</code></td></tr>
+      <tr><td><code>Text</code></td><td><code>text, subtext, icon, accent, red, on_click(view), create_sub_fragment()</code></td></tr>
+      <tr><td><code>Divider</code></td><td><code>text</code></td></tr>
+    </table>
+    <p data-l="ru"><code>Text(create_sub_fragment=...)</code> открывает вложенную страницу: функция возвращает такой же список элементов. Иконки — имена ресурсов приложения, например <code>msg_settings</code>, <code>msg_copy</code>, <code>msg_delete</code>.</p>
+    <p data-l="en"><code>Text(create_sub_fragment=...)</code> opens a nested page: the function returns another list of items. Icons are app resource names such as <code>msg_settings</code>, <code>msg_copy</code>, <code>msg_delete</code>.</p>
+    <p data-l="ru">Другие методы: <code>self.set_setting(key, value, reload_settings=False)</code>, <code>self.export_settings()</code> и <code>self.import_settings(dict)</code>.</p>
+    <p data-l="en">Other methods: <code>self.set_setting(key, value, reload_settings=False)</code>, <code>self.export_settings()</code> and <code>self.import_settings(dict)</code>.</p>
+  </section>
+
+  <!-- SEND HOOK -->
+  <section id="send-hook">
+    <h2 data-l="ru">Перехват отправки сообщений</h2>
+    <h2 data-l="en">Outgoing message hook</h2>
+    <p data-l="ru">Вызовите <code>self.add_on_send_message_hook(priority=0)</code> в <code>on_plugin_load</code> и реализуйте <code>on_send_message_hook(self, account, params)</code>. В <code>params</code> лежат параметры отправки: <code>params.message</code> (текст), <code>params.peer</code> (id диалога), <code>params.entities</code>, <code>params.replyToMsg</code> и другие.</p>
+    <p data-l="en">Call <code>self.add_on_send_message_hook(priority=0)</code> in <code>on_plugin_load</code> and implement <code>on_send_message_hook(self, account, params)</code>. <code>params</code> holds the send parameters: <code>params.message</code> (text), <code>params.peer</code> (dialog id), <code>params.entities</code>, <code>params.replyToMsg</code> and more.</p>
+    <h3 data-l="ru">Что вернуть: HookResult и HookStrategy</h3>
+    <h3 data-l="en">What to return: HookResult and HookStrategy</h3>
+    <table>
+      <tr><th data-l="ru">Стратегия</th><th data-l="en">Strategy</th><th data-l="ru">Эффект</th><th data-l="en">Effect</th></tr>
+      <tr><td><code>HookStrategy.DEFAULT</code></td><td><span data-l="ru">Ничего не менять (то же, что пустой <code>HookResult()</code>).</span><span data-l="en">Change nothing (same as an empty <code>HookResult()</code>).</span></td></tr>
+      <tr><td><code>HookStrategy.MODIFY</code></td><td><span data-l="ru">Заменить объект (<code>params</code>, <code>request</code>, <code>response</code>, <code>update</code>…) и передать дальше другим плагинам.</span><span data-l="en">Replace the object (<code>params</code>, <code>request</code>, <code>response</code>, <code>update</code>…) and pass it on to other plugins.</span></td></tr>
+      <tr><td><code>HookStrategy.MODIFY_FINAL</code></td><td><span data-l="ru">Заменить и больше никому не передавать.</span><span data-l="en">Replace and stop passing it to other plugins.</span></td></tr>
+      <tr><td><code>HookStrategy.CANCEL</code></td><td><span data-l="ru">Отменить действие: сообщение не уйдёт, запрос не будет отправлен.</span><span data-l="en">Cancel the action: the message isn't sent, the request isn't made.</span></td></tr>
+    </table>
+<pre><code><span class="k">from</span> base_plugin <span class="k">import</span> BasePlugin, HookResult, HookStrategy
+<span class="k">from</span> client_utils <span class="k">import</span> send_text, run_on_queue
+<span class="k">from</span> ui.bulletin <span class="k">import</span> BulletinHelper
+
+<span class="k">class</span> <span class="f">Calc</span>(BasePlugin):
+    <span class="k">def</span> <span class="f">on_plugin_load</span>(self):
+        self.add_on_send_message_hook()
+
+    <span class="k">def</span> <span class="f">on_send_message_hook</span>(self, account, params):
+        text = params.message
+        <span class="k">if not</span> isinstance(text, str) <span class="k">or not</span> text.startswith(<span class="s">".calc "</span>):
+            <span class="k">return</span> HookResult()
+        expr = text[<span class="n">6</span>:]
+        <span class="k">if not</span> set(expr) &lt;= set(<span class="s">"0123456789+-*/(). "</span>):
+            BulletinHelper.show_error(<span class="s">"Only numbers and + - * / ( )"</span>)
+            <span class="k">return</span> HookResult(strategy=HookStrategy.CANCEL)
+        params.message = <span class="s">f"{expr} = {eval(expr)}"</span>
+        <span class="k">return</span> HookResult(strategy=HookStrategy.MODIFY, params=params)
+</code></pre>
+    <div class="note warn" data-l="ru"><p>Хуки вызываются в фоновом потоке. Не делайте внутри долгих сетевых запросов — переносите их в <code>run_on_queue(...)</code>, а интерфейс трогайте только через <code>run_on_ui_thread(...)</code>.</p></div>
+    <div class="note warn" data-l="en"><p>Hooks run on a background thread. Don't make slow network calls inside them: move such work to <code>run_on_queue(...)</code>, and touch the UI only via <code>run_on_ui_thread(...)</code>.</p></div>
+  </section>
+
+  <!-- REQUEST HOOKS -->
+  <section id="request-hooks">
+    <h2 data-l="ru">Хуки запросов и апдейтов</h2>
+    <h2 data-l="en">Request &amp; update hooks</h2>
+    <p data-l="ru">Подпишитесь на имя TL-объекта через <code>self.add_hook(name, match_substring=False, priority=0)</code>. Имена — как в классах клиента: <code>TL_messages_sendMessage</code>, <code>TL_updateNewMessage</code>, <code>TL_updates</code> и т. д. С <code>match_substring=True</code> подходят все имена, содержащие строку.</p>
+    <p data-l="en">Subscribe to a TL object name with <code>self.add_hook(name, match_substring=False, priority=0)</code>. Names match the client classes: <code>TL_messages_sendMessage</code>, <code>TL_updateNewMessage</code>, <code>TL_updates</code>, etc. With <code>match_substring=True</code> every name containing the string matches.</p>
+    <table>
+      <tr><th data-l="ru">Метод</th><th data-l="en">Method</th><th data-l="ru">Что можно вернуть в HookResult</th><th data-l="en">What HookResult may carry</th></tr>
+      <tr><td><code>pre_request_hook(self, request_name, account, request)</code></td><td><span data-l="ru">До отправки на сервер: <code>request</code> или <code>CANCEL</code>.</span><span data-l="en">Before sending to the server: <code>request</code> or <code>CANCEL</code>.</span></td></tr>
+      <tr><td><code>post_request_hook(self, request_name, account, response, error)</code></td><td><span data-l="ru">После ответа: <code>response</code>, <code>error</code>.</span><span data-l="en">After the response: <code>response</code>, <code>error</code>.</span></td></tr>
+      <tr><td><code>on_update_hook(self, update_name, account, update)</code></td><td><span data-l="ru">Одиночный апдейт: <code>update</code> или <code>CANCEL</code> (скрыть).</span><span data-l="en">A single update: <code>update</code> or <code>CANCEL</code> (drop it).</span></td></tr>
+      <tr><td><code>on_updates_hook(self, container_name, account, updates)</code></td><td><span data-l="ru">Контейнер апдейтов: <code>updates</code>.</span><span data-l="en">An updates container: <code>updates</code>.</span></td></tr>
+    </table>
+<pre><code><span class="k">from</span> base_plugin <span class="k">import</span> BasePlugin, HookResult, HookStrategy
+
+<span class="k">class</span> <span class="f">NoTyping</span>(BasePlugin):
+    <span class="s">"""Don't tell others that you are typing."""</span>
+    <span class="k">def</span> <span class="f">on_plugin_load</span>(self):
+        self.add_hook(<span class="s">"TL_messages_setTyping"</span>)
+
+    <span class="k">def</span> <span class="f">pre_request_hook</span>(self, request_name, account, request):
+        <span class="k">return</span> HookResult(strategy=HookStrategy.CANCEL)
+</code></pre>
+    <p data-l="ru">Снять подписку: <code>self.remove_hook(name)</code>. При выключении плагина все подписки снимаются сами.</p>
+    <p data-l="en">Unsubscribe with <code>self.remove_hook(name)</code>. All subscriptions are removed automatically when the plugin is disabled.</p>
+  </section>
+
+  <!-- MENU -->
+  <section id="menu">
+    <h2 data-l="ru">Пункты меню</h2>
+    <h2 data-l="en">Menu items</h2>
+    <p data-l="ru">Добавьте свой пункт в меню через <code>self.add_menu_item(MenuItemData(...))</code>. Метод возвращает id пункта; удалить — <code>self.remove_menu_item(item_id)</code>.</p>
+    <p data-l="en">Add your own item with <code>self.add_menu_item(MenuItemData(...))</code>. It returns the item id; remove it with <code>self.remove_menu_item(item_id)</code>.</p>
+    <table>
+      <tr><th>MenuItemType</th><th data-l="ru">Где появляется</th><th data-l="en">Where it appears</th></tr>
+      <tr><td><code>MESSAGE_CONTEXT_MENU</code></td><td><span data-l="ru">Меню по долгому нажатию на сообщение</span><span data-l="en">Long-press menu of a message</span></td></tr>
+      <tr><td><code>CHAT_ACTION_MENU</code></td><td><span data-l="ru">Меню «⋮» в чате</span><span data-l="en">The “⋮” menu inside a chat</span></td></tr>
+      <tr><td><code>PROFILE_ACTION_MENU</code></td><td><span data-l="ru">Меню «⋮» в профиле</span><span data-l="en">The “⋮” menu of a profile</span></td></tr>
+      <tr><td><code>DRAWER_MENU</code></td><td><span data-l="ru">Боковое меню</span><span data-l="en">Side drawer</span></td></tr>
+      <tr><td><code>MAIN_MENU</code></td><td><span data-l="ru">Главное меню приложения</span><span data-l="en">Main app menu</span></td></tr>
+    </table>
+<pre><code><span class="k">from</span> base_plugin <span class="k">import</span> BasePlugin, MenuItemData, MenuItemType
+<span class="k">from</span> android_utils <span class="k">import</span> copy_to_clipboard
+<span class="k">from</span> ui.bulletin <span class="k">import</span> BulletinHelper
+
+<span class="k">class</span> <span class="f">CopyId</span>(BasePlugin):
+    <span class="k">def</span> <span class="f">on_plugin_load</span>(self):
+        self.add_menu_item(MenuItemData(
+            menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+            text=<span class="s">"Copy message ID"</span>,
+            icon=<span class="s">"msg_copy"</span>,
+            on_click=self.copy_id,
+        ))
+
+    <span class="k">def</span> <span class="f">copy_id</span>(self, context):
+        message = context.get(<span class="s">"message"</span>)
+        <span class="k">if</span> message <span class="k">is not None</span>:
+            copy_to_clipboard(str(message.getId()))
+            BulletinHelper.show_copied_to_clipboard()
+</code></pre>
+    <p data-l="ru">В <code>context</code> (словарь) приходят, если есть: <code>account</code>, <code>context</code>, <code>fragment</code>, <code>dialog_id</code>, <code>message</code>, <code>groupedMessages</code>, <code>user</code>, <code>userId</code>, <code>userFull</code>, <code>chat</code>, <code>chatId</code>, <code>chatFull</code>, <code>encryptedChat</code>, <code>botInfo</code>. Дополнительные поля <code>MenuItemData</code>: <code>subtext</code>, <code>priority</code>, <code>condition</code>, <code>on_long_click</code>, <code>item_id</code>.</p>
+    <p data-l="en">The <code>context</code> dict carries, when available: <code>account</code>, <code>context</code>, <code>fragment</code>, <code>dialog_id</code>, <code>message</code>, <code>groupedMessages</code>, <code>user</code>, <code>userId</code>, <code>userFull</code>, <code>chat</code>, <code>chatId</code>, <code>chatFull</code>, <code>encryptedChat</code>, <code>botInfo</code>. Extra <code>MenuItemData</code> fields: <code>subtext</code>, <code>priority</code>, <code>condition</code>, <code>on_long_click</code>, <code>item_id</code>.</p>
+  </section>
+
+  <!-- METHOD HOOKS -->
+  <section id="method-hooks">
+    <h2 data-l="ru">Хуки Java-методов</h2>
+    <h2 data-l="en">Java method hooks</h2>
+    <p data-l="ru">Самая мощная возможность: можно вклиниться в любой метод клиента. Найдите метод через <code>hook_utils</code> и передайте обработчик в <code>self.hook_method</code>.</p>
+    <p data-l="en">The most powerful feature: you can hook any method of the client. Find it with <code>hook_utils</code> and pass a handler to <code>self.hook_method</code>.</p>
+<pre><code><span class="k">from</span> base_plugin <span class="k">import</span> BasePlugin, MethodHook
+<span class="k">from</span> hook_utils <span class="k">import</span> get_method
+
+<span class="k">class</span> <span class="f">LogOpenedChats</span>(BasePlugin):
+    <span class="k">def</span> <span class="f">on_plugin_load</span>(self):
+        method = get_method(<span class="s">"org.telegram.ui.ChatActivity"</span>, <span class="s">"onFragmentCreate"</span>)
+        self.hook_method(method, OpenHook(self))
+
+<span class="k">class</span> <span class="f">OpenHook</span>(MethodHook):
+    <span class="k">def</span> <span class="f">__init__</span>(self, plugin):
+        self.plugin = plugin
+
+    <span class="k">def</span> <span class="f">before_hooked_method</span>(self, param):
+        self.plugin.log(<span class="s">f"opening chat {param.thisObject.getDialogId()}"</span>)
+
+    <span class="k">def</span> <span class="f">after_hooked_method</span>(self, param):
+        <span class="k">pass</span>   <span class="c"># param.getResult() / param.setResult(value) are available here</span>
+</code></pre>
+    <ul data-l="ru">
+      <li><code>param.thisObject</code> — объект, у которого вызван метод; <code>param.args</code> — аргументы (можно менять в <code>before</code>).</li>
+      <li><code>param.setResult(value)</code> в <code>before</code> — метод не выполнится, вернётся ваше значение.</li>
+      <li>Чтобы полностью заменить метод, унаследуйтесь от <code>MethodReplacement</code> и реализуйте <code>replace_hooked_method(param)</code>.</li>
+      <li>Короткая форма: <code>self.hook_method(method, before=fn, after=fn)</code>.</li>
+      <li>Также есть <code>hook_all_methods(cls, name, hook)</code>, <code>hook_all_constructors(cls, hook)</code> и <code>unhook_method(unhook)</code>.</li>
+    </ul>
+    <ul data-l="en">
+      <li><code>param.thisObject</code> is the receiver; <code>param.args</code> are the arguments (mutable in <code>before</code>).</li>
+      <li><code>param.setResult(value)</code> in <code>before</code> skips the original method and returns your value.</li>
+      <li>To replace a method completely, subclass <code>MethodReplacement</code> and implement <code>replace_hooked_method(param)</code>.</li>
+      <li>Short form: <code>self.hook_method(method, before=fn, after=fn)</code>.</li>
+      <li>There are also <code>hook_all_methods(cls, name, hook)</code>, <code>hook_all_constructors(cls, hook)</code> and <code>unhook_method(unhook)</code>.</li>
+    </ul>
+    <div class="note" data-l="ru"><p>Имена классов и методов смотрите в исходниках клиента — ExteraOcean основан на коде Telegram для Android и exteraGram. Внутренние методы могут меняться между версиями, поэтому указывайте <code>__app_version__</code>.</p></div>
+    <div class="note" data-l="en"><p>Look up class and method names in the client sources: ExteraOcean is based on Telegram for Android and exteraGram. Internal methods can change between versions, so set <code>__app_version__</code>.</p></div>
+  </section>
+
+  <!-- PARTIAL HOOKS -->
+  <section id="partial-hooks">
+    <h2 data-l="ru">Частичные хуки</h2>
+    <h2 data-l="en">Partial hooks</h2>
+    <p data-l="ru">Иногда нужно изменить не весь метод, а одно место внутри него. Частичные хуки работают только внутри указанного метода <code>in_method</code>, обработчик получает <code>chain</code>: <code>chain.proceed()</code> выполняет оригинал, <code>chain.args</code>, <code>chain.this_object</code> дают контекст.</p>
+    <p data-l="en">Sometimes you want to change a single spot inside a method rather than the whole method. Partial hooks act only inside the given <code>in_method</code>; the callback gets a <code>chain</code>: <code>chain.proceed()</code> runs the original, <code>chain.args</code> and <code>chain.this_object</code> give context.</p>
+    <table>
+      <tr><th data-l="ru">Метод</th><th data-l="en">Method</th><th data-l="ru">Что перехватывает</th><th data-l="en">What it intercepts</th></tr>
+      <tr><td><code>hook_call_site(in_method, callee, cb)</code></td><td><span data-l="ru">Вызов другого метода внутри <code>in_method</code></span><span data-l="en">A call to another method inside <code>in_method</code></span></td></tr>
+      <tr><td><code>hook_field_read(in_method, field, cb)</code></td><td><span data-l="ru">Чтение поля</span><span data-l="en">A field read</span></td></tr>
+      <tr><td><code>hook_field_write(in_method, field, cb)</code></td><td><span data-l="ru">Запись в поле</span><span data-l="en">A field write</span></td></tr>
+      <tr><td><code>hook_string_constant(in_method, text, cb)</code></td><td><span data-l="ru">Строковую константу</span><span data-l="en">A string constant</span></td></tr>
+      <tr><td><code>hook_return_value(in_method, cb)</code></td><td><span data-l="ru">Возвращаемое значение</span><span data-l="en">The return value</span></td></tr>
+    </table>
+<pre><code><span class="k">from</span> base_plugin <span class="k">import</span> BasePlugin
+<span class="k">from</span> hook_utils <span class="k">import</span> get_method
+
+<span class="k">class</span> <span class="f">StarNames</span>(BasePlugin):
+    <span class="k">def</span> <span class="f">on_plugin_load</span>(self):
+        user = <span class="s">"org.telegram.tgnet.TLRPC$User"</span>
+        self.hook_call_site(
+            get_method(<span class="s">"org.telegram.ui.Cells.DialogCell"</span>, <span class="s">"buildLayout"</span>),
+            get_method(<span class="s">"org.telegram.messenger.UserObject"</span>, <span class="s">"getUserName"</span>, user),
+            self.star_name,
+        )
+
+    <span class="k">def</span> <span class="f">star_name</span>(self, chain):
+        name = chain.proceed()
+        <span class="k">return</span> name <span class="k">if</span> name <span class="k">is None else</span> <span class="s">"✦ "</span> + name
+</code></pre>
+    <p data-l="ru">Каждый метод возвращает handle или <code>None</code>, если установить хук не удалось (причина будет в логе). Снять — <code>self.unhook_partial(handle)</code>.</p>
+    <p data-l="en">Each method returns a handle, or <code>None</code> if the hook couldn't be installed (the reason is logged). Remove it with <code>self.unhook_partial(handle)</code>.</p>
+  </section>
+
+  <!-- CLIENT -->
+  <section id="client">
+    <h2>client_utils</h2>
+    <p data-l="ru">Отправка сообщений, запросы к серверу и доступ к контроллерам клиента. Параметр <code>account</code> необязателен: внутри хука используется аккаунт, к которому относится событие, иначе — текущий.</p>
+    <p data-l="en">Sending messages, server requests and access to client controllers. The <code>account</code> argument is optional: inside a hook the event's account is used, otherwise the current one.</p>
+    <table>
+      <tr><th data-l="ru">Функция</th><th data-l="en">Function</th><th data-l="ru">Описание</th><th data-l="en">Description</th></tr>
+      <tr><td><code>send_text(peer, text, parse_mode=None)</code></td><td><span data-l="ru">Отправить текст. <code>parse_mode</code>: <code>"html"</code> или <code>"markdown"</code>.</span><span data-l="en">Send text. <code>parse_mode</code>: <code>"html"</code> or <code>"markdown"</code>.</span></td></tr>
+      <tr><td><code>send_photo(peer, file_path, caption="")</code></td><td><span data-l="ru">Отправить фото из файла.</span><span data-l="en">Send a photo from a file.</span></td></tr>
+      <tr><td><code>send_document / send_video / send_audio(peer, file_path, caption="")</code></td><td><span data-l="ru">Отправить файл, видео или аудио.</span><span data-l="en">Send a file, video or audio.</span></td></tr>
+      <tr><td><code>send_message(params: dict)</code></td><td><span data-l="ru">Полная форма: ключи <code>peer</code>, <code>message</code>, <code>entities</code>, <code>replyToMsg</code>, <code>notify</code>, <code>scheduleDate</code> и др.</span><span data-l="en">Full form: keys <code>peer</code>, <code>message</code>, <code>entities</code>, <code>replyToMsg</code>, <code>notify</code>, <code>scheduleDate</code>, etc.</span></td></tr>
+      <tr><td><code>edit_message(message_obj, text=None, file_path=None)</code></td><td><span data-l="ru">Изменить своё сообщение (<code>MessageObject</code>).</span><span data-l="en">Edit your message (<code>MessageObject</code>).</span></td></tr>
+      <tr><td><code>send_request(request, fn)</code></td><td><span data-l="ru">Отправить любой TL-запрос; <code>fn(response, error)</code> вызывается с результатом. Возвращает id запроса.</span><span data-l="en">Send any TL request; <code>fn(response, error)</code> receives the result. Returns the request id.</span></td></tr>
+      <tr><td><code>run_on_queue(fn, queue_name=PLUGINS_QUEUE, delay=0)</code></td><td><span data-l="ru">Выполнить в фоновой очереди (задержка в мс).</span><span data-l="en">Run on a background queue (delay in ms).</span></td></tr>
+      <tr><td><code>get_messages_controller()</code>, <code>get_user_config()</code>, <code>get_connections_manager()</code>…</td><td><span data-l="ru">Доступ к контроллерам клиента.</span><span data-l="en">Access to client controllers.</span></td></tr>
+      <tr><td><code>get_last_fragment()</code></td><td><span data-l="ru">Текущий открытый экран (нужен для диалогов).</span><span data-l="en">The screen currently open (needed for dialogs).</span></td></tr>
+      <tr><td><code>self.client(account)</code></td><td><span data-l="ru">Объект с теми же функциями, привязанными к аккаунту.</span><span data-l="en">An object with the same functions bound to an account.</span></td></tr>
+    </table>
+<pre><code><span class="k">from</span> org.telegram.tgnet <span class="k">import</span> TLRPC
+<span class="k">from</span> android_utils <span class="k">import</span> log
+<span class="k">from</span> client_utils <span class="k">import</span> send_request, get_messages_controller
+
+req = TLRPC.TL_users_getFullUser()
+req.id = get_messages_controller().getInputUser(<span class="n">777000</span>)
+
+<span class="k">def</span> <span class="f">done</span>(response, error):
+    <span class="k">if</span> error:
+        log(<span class="s">f"error: {error.text}"</span>)
+    <span class="k">else</span>:
+        log(<span class="s">f"about: {response.full_user.about}"</span>)
+
+send_request(req, done)
+</code></pre>
+  </section>
+
+  <!-- HOOK UTILS -->
+  <section id="hook-utils">
+    <h2>hook_utils</h2>
+    <table>
+      <tr><th data-l="ru">Функция</th><th data-l="en">Function</th><th data-l="ru">Описание</th><th data-l="en">Description</th></tr>
+      <tr><td><code>find_class(name)</code></td><td><span data-l="ru">Найти Java-класс по полному имени (или <code>None</code>).</span><span data-l="en">Find a Java class by full name (or <code>None</code>).</span></td></tr>
+      <tr><td><code>get_method(cls, name, *param_types)</code></td><td><span data-l="ru">Метод по имени и типам параметров (строки вроде <code>"int"</code>, <code>"java.lang.String"</code>).</span><span data-l="en">A method by name and parameter types (strings like <code>"int"</code>, <code>"java.lang.String"</code>).</span></td></tr>
+      <tr><td><code>get_constructor(cls, *param_types)</code></td><td><span data-l="ru">Конструктор.</span><span data-l="en">A constructor.</span></td></tr>
+      <tr><td><code>get_field(cls, name)</code></td><td><span data-l="ru">Поле класса (для частичных хуков).</span><span data-l="en">A class field (for partial hooks).</span></td></tr>
+      <tr><td><code>get_private_field(obj, name)</code> / <code>set_private_field(obj, name, value)</code></td><td><span data-l="ru">Прочитать или записать приватное поле объекта.</span><span data-l="en">Read or write a private field of an object.</span></td></tr>
+      <tr><td><code>get_static_private_field(cls, name)</code> / <code>set_static_private_field(...)</code></td><td><span data-l="ru">То же для статических полей.</span><span data-l="en">Same for static fields.</span></td></tr>
+    </table>
+  </section>
+
+  <!-- UI -->
+  <section id="ui">
+    <h2 data-l="ru">Интерфейс: уведомления и диалоги</h2>
+    <h2 data-l="en">UI: bulletins &amp; dialogs</h2>
+    <p data-l="ru"><b>Всплывающие уведомления</b> (<code>ui.bulletin.BulletinHelper</code>): <code>show_info</code>, <code>show_success</code>, <code>show_error</code>, <code>show_simple(text, icon_res_id)</code>, <code>show_two_line(title, subtitle, icon_res_id)</code>, <code>show_with_button(...)</code>, <code>show_undo(...)</code>, <code>show_copied_to_clipboard()</code>.</p>
+    <p data-l="en"><b>Bulletins</b> (<code>ui.bulletin.BulletinHelper</code>): <code>show_info</code>, <code>show_success</code>, <code>show_error</code>, <code>show_simple(text, icon_res_id)</code>, <code>show_two_line(title, subtitle, icon_res_id)</code>, <code>show_with_button(...)</code>, <code>show_undo(...)</code>, <code>show_copied_to_clipboard()</code>.</p>
+    <p data-l="ru"><b>Диалоги</b> (<code>ui.alert.AlertDialogBuilder</code>) — цепочка методов, показывать в UI-потоке:</p>
+    <p data-l="en"><b>Dialogs</b> (<code>ui.alert.AlertDialogBuilder</code>) use method chaining; show them on the UI thread:</p>
+<pre><code><span class="k">from</span> android_utils <span class="k">import</span> run_on_ui_thread, log
+<span class="k">from</span> client_utils <span class="k">import</span> get_last_fragment
+<span class="k">from</span> ui.alert <span class="k">import</span> AlertDialogBuilder
+
+<span class="k">def</span> <span class="f">ask</span>():
+    activity = get_last_fragment().getParentActivity()
+    (AlertDialogBuilder(activity)
+        .set_title(<span class="s">"ExteraOcean"</span>)
+        .set_message(<span class="s">"Delete the draft?"</span>)
+        .set_positive_button(<span class="s">"Delete"</span>, <span class="k">lambda</span> dialog, which: log(<span class="s">"deleted"</span>))
+        .set_negative_button(<span class="s">"Cancel"</span>)
+        .make_button_red(AlertDialogBuilder.BUTTON_POSITIVE)
+        .show())
+
+run_on_ui_thread(ask)
+</code></pre>
+    <p data-l="ru">Ещё: <code>set_items(list, listener)</code> — список вариантов, <code>AlertDialogBuilder(activity, AlertDialogBuilder.ALERT_TYPE_SPINNER)</code> — индикатор загрузки, <code>android_utils.copy_to_clipboard(text)</code>.</p>
+    <p data-l="en">Also: <code>set_items(list, listener)</code> for a choice list, <code>AlertDialogBuilder(activity, AlertDialogBuilder.ALERT_TYPE_SPINNER)</code> for a loading spinner, <code>android_utils.copy_to_clipboard(text)</code>.</p>
+  </section>
+
+  <!-- LOGGING -->
+  <section id="logging">
+    <h2 data-l="ru">Логи и отладка</h2>
+    <h2 data-l="en">Logging &amp; debugging</h2>
+    <ul data-l="ru">
+      <li><code>self.log("text")</code> — быстрая запись в лог плагина.</li>
+      <li><code>self.logger.info(...)</code>, <code>.debug</code>, <code>.warning</code>, <code>.error</code>, <code>.exception</code> — уровни логирования; <code>self.logger.dump(obj)</code> печатает структуру Java/TL-объекта; <code>with self.logger.timed("load"):</code> измеряет время.</li>
+      <li>Ошибка при загрузке плагина показывается в списке плагинов — нажмите на плагин, чтобы увидеть трассировку.</li>
+      <li>Если плагин «уронил» приложение, при следующем запуске включится безопасный режим, и плагины не будут загружены, пока вы не исправите проблему.</li>
+    </ul>
+    <ul data-l="en">
+      <li><code>self.log("text")</code> writes a quick line to the plugin log.</li>
+      <li><code>self.logger.info(...)</code>, <code>.debug</code>, <code>.warning</code>, <code>.error</code>, <code>.exception</code> are log levels; <code>self.logger.dump(obj)</code> prints the structure of a Java/TL object; <code>with self.logger.timed("load"):</code> measures time.</li>
+      <li>A load error is shown in the plugin list: tap the plugin to see the traceback.</li>
+      <li>If a plugin crashes the app, the next start enables safe mode and plugins aren't loaded until you fix the problem.</li>
+    </ul>
+    <p data-l="ru">Для подсказок в редакторе установите заглушки SDK: <code>pip install extera-pysdk-stubs</code>.</p>
+    <p data-l="en">For editor completion install the SDK stubs: <code>pip install extera-pysdk-stubs</code>.</p>
+  </section>
+
+  <!-- REQUIREMENTS -->
+  <section id="requirements">
+    <h2 data-l="ru">Библиотеки pip</h2>
+    <h2 data-l="en">pip libraries</h2>
+    <p data-l="ru">Укажите пакеты из PyPI в <code>__requirements__</code> — приложение установит их при установке плагина:</p>
+    <p data-l="en">List PyPI packages in <code>__requirements__</code> and the app installs them together with the plugin:</p>
+<pre><code>__requirements__ = <span class="s">"requests, beautifulsoup4&gt;=4.12"</span></code></pre>
+    <p data-l="ru">Подходят пакеты на чистом Python. Пакеты с нативным кодом работают, только если для Android есть готовые сборки.</p>
+    <p data-l="en">Pure-Python packages work. Packages with native code work only if Android builds are available.</p>
+  </section>
+
+  <!-- PUBLISH -->
+  <section id="publish">
+    <h2 data-l="ru">Публикация и каталог</h2>
+    <h2 data-l="en">Publishing &amp; catalog</h2>
+    <h3 data-l="ru">Просто файлом</h3>
+    <h3 data-l="en">As a plain file</h3>
+    <p data-l="ru">Отправьте <code>.plugin</code> в свой канал OceanGram. Подписчики нажимают на файл и устанавливают. При выходе новой версии увеличьте <code>__version__</code> и опубликуйте файл снова.</p>
+    <p data-l="en">Post the <code>.plugin</code> to your OceanGram channel. Subscribers tap the file and install it. For a new release bump <code>__version__</code> and post the file again.</p>
+    <h3 data-l="ru">Репозиторий на GitHub</h3>
+    <h3 data-l="en">GitHub repository</h3>
+    <p data-l="ru">Положите в корень репозитория файл <code>extera-plugins.json</code>. Пользователь добавляет ссылку на репозиторий в каталоге, и приложение само показывает плагины и обновления.</p>
+    <p data-l="en">Put an <code>extera-plugins.json</code> file in the repository root. Users add the repository link in the catalog and the app lists plugins and updates by itself.</p>
+<pre><code>{
+  <span class="s">"schema"</span>: <span class="n">1</span>,
+  <span class="s">"name"</span>: <span class="s">"My plugins"</span>,
+  <span class="s">"homepage"</span>: <span class="s">"https://github.com/me/my-plugins"</span>,
+  <span class="s">"plugins"</span>: [
+    {
+      <span class="s">"id"</span>: <span class="s">"hello_command"</span>,
+      <span class="s">"name"</span>: <span class="s">"Hello"</span>,
+      <span class="s">"version"</span>: <span class="s">"1.0.0"</span>,
+      <span class="s">"file"</span>: <span class="s">"plugins/hello.plugin"</span>,
+      <span class="s">"size"</span>: <span class="n">812</span>,
+      <span class="s">"sha256"</span>: <span class="s">"&lt;sha256 of the file, 64 hex chars&gt;"</span>,
+      <span class="s">"description"</span>: <span class="s">"Sends a greeting for .hello"</span>,
+      <span class="s">"author"</span>: <span class="s">"@me"</span>,
+      <span class="s">"app_version"</span>: <span class="s">"&gt;=13.2.1"</span>,
+      <span class="s">"category"</span>: <span class="s">"chat,fun"</span>,
+      <span class="s">"updated_at"</span>: <span class="s">"2026-11-30T12:00:00Z"</span>
+    }
+  ]
+}</code></pre>
+    <p data-l="ru">Обязательны <code>id</code>, <code>name</code>, <code>version</code>, <code>file</code> (путь относительно json или https-ссылка), <code>size</code> и <code>sha256</code> — по ним приложение проверяет скачанный файл. Хеш можно получить командой <code>sha256sum hello.plugin</code>.</p>
+    <p data-l="en"><code>id</code>, <code>name</code>, <code>version</code>, <code>file</code> (path relative to the json or an https link), <code>size</code> and <code>sha256</code> are required: the app verifies the downloaded file with them. Get the hash with <code>sha256sum hello.plugin</code>.</p>
+  </section>
+
+  <!-- SECURITY -->
+  <section id="security">
+    <h2 data-l="ru">Безопасность</h2>
+    <h2 data-l="en">Security</h2>
+    <ul data-l="ru">
+      <li>Плагин может всё, что может приложение. Не устанавливайте плагины из непроверенных источников и не вставляйте в них чужой код.</li>
+      <li>Перед установкой встроенный анализатор проверяет код (например, на загрузку и выполнение кода из интернета) и предупреждает.</li>
+      <li>Опасные действия вроде доступа к сессии требуют отдельного подтверждения пользователя.</li>
+      <li>Авторам: не храните токены и пароли в коде; используйте <code>Input</code> в настройках, чтобы пользователь ввёл их сам.</li>
+    </ul>
+    <ul data-l="en">
+      <li>A plugin can do everything the app can. Don't install plugins from unverified sources and don't paste other people's code into them.</li>
+      <li>Before installing, the built-in analyzer checks the code (for example for downloading and running remote code) and warns you.</li>
+      <li>Sensitive actions, such as access to the session, need a separate user confirmation.</li>
+      <li>Authors: don't hardcode tokens or passwords; use an <code>Input</code> setting so users enter them.</li>
+    </ul>
+  </section>
+
+  <!-- EXTERA -->
+  <section id="extera">
+    <h2 data-l="ru">Совместимость с exteraGram</h2>
+    <h2 data-l="en">exteraGram compatibility</h2>
+    <div data-l="ru">
+      <p>ExteraOcean — неофициальная сборка на основе <a href="https://github.com/exteraSquad/exteraGram">exteraGram</a> (GPL-3.0), подключённая к серверу OceanGram. Команда exteraGram её не выпускает и не поддерживает.</p>
+      <ul>
+        <li>SDK и формат <code>.plugin</code> те же, поэтому плагины для exteraGram в большинстве случаев работают без изменений.</li>
+        <li>Не будут работать плагины, которые обращаются к сервисам exteraGram: их ботам, каналам, API и обновлениям SDK по воздуху. В ExteraOcean эти сервисы отключены, потому что на сервере OceanGram их нет.</li>
+        <li>Плагины, которые вызывают методы Telegram, неподдерживаемые сервером OceanGram, получат ошибку от сервера.</li>
+      </ul>
+    </div>
+    <div data-l="en">
+      <p>ExteraOcean is an unofficial build based on <a href="https://github.com/exteraSquad/exteraGram">exteraGram</a> (GPL-3.0) and connected to the OceanGram server. It is not made or supported by the exteraGram team.</p>
+      <ul>
+        <li>The SDK and the <code>.plugin</code> format are the same, so exteraGram plugins mostly work unchanged.</li>
+        <li>Plugins that rely on exteraGram services (their bots, channels, API or over-the-air SDK updates) won't work: those services are disabled in ExteraOcean because the OceanGram server doesn't have them.</li>
+        <li>Plugins that call Telegram methods the OceanGram server doesn't support get an error from the server.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <h2 data-l="ru">Вопросы и ответы</h2>
+    <h2 data-l="en">FAQ</h2>
+    <div data-l="ru">
+      <h3>Нет раздела «Плагины»</h3>
+      <p>Плагины есть только в сборке <b>full</b> (ARM-телефоны). Проверьте, что установлена именно она.</p>
+      <h3>Плагин не устанавливается: «неподдерживаемая версия»</h3>
+      <p>Проверьте <code>__app_version__</code> и <code>__sdk_version__</code>: требования должны подходить к вашей версии приложения.</p>
+      <h3>Хук не срабатывает</h3>
+      <p>Убедитесь, что вы вызвали <code>add_on_send_message_hook()</code> или <code>add_hook(...)</code> в <code>on_plugin_load</code> и что имя TL-объекта написано точно (с учётом регистра).</p>
+      <h3>Можно ли писать плагины на телефоне?</h3>
+      <p>Да: файл <code>.plugin</code> — это обычный текст. Отредактируйте его в любом редакторе, отправьте в Избранное и установите заново — новая версия заменит старую.</p>
+    </div>
+    <div data-l="en">
+      <h3>There's no “Plugins” section</h3>
+      <p>Plugins exist only in the <b>full</b> build (ARM phones). Make sure that's the build you installed.</p>
+      <h3>A plugin won't install: “unsupported version”</h3>
+      <p>Check <code>__app_version__</code> and <code>__sdk_version__</code>: they must match your app version.</p>
+      <h3>My hook never fires</h3>
+      <p>Make sure you call <code>add_on_send_message_hook()</code> or <code>add_hook(...)</code> in <code>on_plugin_load</code> and that the TL name is spelled exactly (case-sensitive).</p>
+      <h3>Can I write plugins on the phone?</h3>
+      <p>Yes: a <code>.plugin</code> file is plain text. Edit it in any editor, send it to Saved Messages and install it again; the new version replaces the old one.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p data-l="ru">ExteraOcean основан на <a href="https://github.com/exteraSquad/exteraGram">exteraGram</a> и <a href="https://github.com/DrKLO/Telegram">Telegram для Android</a>, распространяется по лицензии GPL-3.0. Не является продуктом команды exteraGram или Telegram.</p>
+    <p data-l="en">ExteraOcean is based on <a href="https://github.com/exteraSquad/exteraGram">exteraGram</a> and <a href="https://github.com/DrKLO/Telegram">Telegram for Android</a> and distributed under GPL-3.0. It is not a product of the exteraGram or Telegram teams.</p>
+  </footer>
+</main>
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  function store(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  var q=new URLSearchParams(location.search).get('lang');
+  var lang=q||load('eo-lang')||((navigator.language||'ru').toLowerCase().startsWith('ru')?'ru':'en');
+  function setLang(l){root.lang=l;store('eo-lang',l);document.querySelectorAll('[data-set-lang]').forEach(function(b){b.classList.toggle('on',b.dataset.setLang===l)});
+    document.title=l==='ru'?'Плагины ExteraOcean — документация':'ExteraOcean plugins — documentation';}
+  setLang(lang==='en'?'en':'ru');
+  document.querySelectorAll('[data-set-lang]').forEach(function(b){b.onclick=function(){setLang(b.dataset.setLang)}});
+  var t=load('eo-theme'); if(t) root.dataset.theme=t;
+  document.getElementById('themeBtn').onclick=function(){
+    var dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme=dark?'light':'dark'; store('eo-theme',root.dataset.theme);};
+  document.getElementById('menuBtn').onclick=function(){document.body.classList.toggle('nav-open')};
+  document.querySelectorAll('nav.side a').forEach(function(a){a.addEventListener('click',function(){document.body.classList.remove('nav-open')})});
+  document.querySelectorAll('pre').forEach(function(pre){
+    var b=document.createElement('button');b.className='copy';b.textContent='Copy';
+    b.onclick=function(){var txt=pre.querySelector('code').innerText;
+      (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){b.textContent='✓'},function(){b.textContent='✗'});
+      setTimeout(function(){b.textContent='Copy'},1500)};
+    pre.appendChild(b);});
+  var links=[].slice.call(document.querySelectorAll('nav.side a'));
+  var obs=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-70px 0px -70% 0px'});
+  document.querySelectorAll('main section').forEach(function(s){obs.observe(s)});
+})();
+</script>
+</body>
+</html>
