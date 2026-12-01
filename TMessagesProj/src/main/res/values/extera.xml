@@ -606,7 +606,7 @@
     <string name="AdminShortcuts">Quick Admin Shortcuts</string>
     <string name="HideKeyboardOnScroll">Hide Keyboard on Scroll</string>
     <string name="HideShareButton">Hide Side \"%1$s\" Button</string>
-    <string name="OceanFrames">Avatar Frames</string>
+    <string name="OceanFrames">Shop</string>
     <string name="SaveDeletedMessages">Keep Deleted Messages</string>
     <string name="SaveDeletedMessagesInfo">Messages deleted by others stay in the chat, dimmed and marked with a trash icon</string>
     <string name="ReplaceEditedWithIcon">Replace \"%1$s\" with an Icon</string>

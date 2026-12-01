@@ -3,6 +3,7 @@ package com.exteragram.messenger.frames;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -44,12 +45,20 @@ import org.telegram.ui.Stars.StarsReactionsSheet;
 import java.util.ArrayList;
 import java.util.HashSet;
 
-/** ExteraOcean: avatar frames shop. Frames are bought with GRAM from the TON balance. */
+/** ExteraOcean shop: avatar frames and GRAM card skins, bought with GRAM from the TON balance. */
 public class FramesActivity extends BaseFragment {
 
+    private static final int TAB_FRAMES = 0, TAB_CARDS = 1;
+
     private final ArrayList<JSONObject> frames = new ArrayList<>();
+    private final ArrayList<JSONObject> cards = new ArrayList<>();
     private final HashSet<Integer> owned = new HashSet<>();
     private Integer equippedId;
+    private Integer equippedCardId;
+    private int tab = TAB_FRAMES;
+    private TextView hintView;
+    private TextView[] tabViews;
+    private GridLayoutManager layoutManager;
     private String balance;
     private boolean loaded;
 
@@ -83,7 +92,7 @@ public class FramesActivity extends BaseFragment {
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(t("Рамки", "Frames"));
+        actionBar.setTitle(t("Магазин", "Shop"));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -105,16 +114,33 @@ public class FramesActivity extends BaseFragment {
         balanceView.setCompoundDrawablePadding(dp(6));
         root.addView(balanceView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 14, 16, 0));
 
-        TextView hint = new TextView(context);
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        hint.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-        hint.setText(t("Рамку вокруг аватарки увидят все пользователи ExteraOcean. Оплата — GRAM с баланса TON.",
-                "Everyone using ExteraOcean sees your avatar frame. Paid with GRAM from your TON balance."));
-        root.addView(hint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 4, 16, 8));
+        // tabs: Frames / Cards
+        LinearLayout tabsRow = new LinearLayout(context);
+        tabsRow.setOrientation(LinearLayout.HORIZONTAL);
+        tabViews = new TextView[2];
+        String[] titles = {t("Рамки", "Frames"), t("Карточки", "Cards")};
+        for (int i = 0; i < 2; i++) {
+            final int index = i;
+            TextView tv = new TextView(context);
+            tv.setText(titles[i]);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            tv.setTypeface(AndroidUtilities.bold());
+            tv.setGravity(Gravity.CENTER);
+            tv.setOnClickListener(v -> setTab(index));
+            tabViews[i] = tv;
+            tabsRow.addView(tv, LayoutHelper.createLinear(0, 36, 1f, i == 0 ? 0 : 8, 0, 0, 0));
+        }
+        root.addView(tabsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 12, 16, 0));
+
+        hintView = new TextView(context);
+        hintView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        hintView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        root.addView(hintView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 8, 16, 8));
 
         FrameLayout content = new FrameLayout(context);
         listView = new RecyclerView(context);
-        listView.setLayoutManager(new GridLayoutManager(context, 3));
+        layoutManager = new GridLayoutManager(context, 3);
+        listView.setLayoutManager(layoutManager);
         listView.setPadding(dp(10), dp(4), dp(10), dp(16));
         listView.setClipToPadding(false);
         adapter = new Adapter();
@@ -132,29 +158,77 @@ public class FramesActivity extends BaseFragment {
         root.addView(content, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
         fragmentView = root;
         updateBalance();
+        setTab(tab);
         load();
         return fragmentView;
     }
 
+    private ArrayList<JSONObject> items() {
+        return tab == TAB_CARDS ? cards : frames;
+    }
+
+    private void setTab(int newTab) {
+        tab = newTab;
+        for (int i = 0; i < tabViews.length; i++) {
+            boolean sel = i == tab;
+            GradientDrawable d = new GradientDrawable();
+            d.setCornerRadius(dp(18));
+            d.setColor(sel ? 0xFF2A8DF0 : pillBg());
+            tabViews[i].setBackground(d);
+            tabViews[i].setTextColor(sel ? 0xFFFFFFFF : pillText());
+        }
+        hintView.setText(tab == TAB_CARDS
+                ? t("Карточку GRAM в профиле и кошельке увидят все пользователи ExteraOcean. Оплата — GRAM с баланса TON.",
+                    "Everyone using ExteraOcean sees your GRAM card in your profile and wallet. Paid with GRAM from your TON balance.")
+                : t("Рамку вокруг аватарки увидят все пользователи ExteraOcean. Оплата — GRAM с баланса TON.",
+                    "Everyone using ExteraOcean sees your avatar frame. Paid with GRAM from your TON balance."));
+        if (layoutManager != null) {
+            layoutManager.setSpanCount(tab == TAB_CARDS ? 2 : 3);
+        }
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
+        updateEmpty();
+    }
+
+    private boolean catalogLoaded;
+
+    private void updateEmpty() {
+        if (statusView == null || !catalogLoaded) {
+            return;
+        }
+        if (items().isEmpty()) {
+            showStatus(tab == TAB_CARDS ? t("Карточек пока нет — загляните позже", "No cards yet — check back later")
+                    : t("Рамок пока нет — загляните позже", "No frames yet — check back later"));
+        } else {
+            statusView.setVisibility(View.GONE);
+        }
+    }
+
     private void load() {
-        AvatarFrames.catalog((arr, error) -> {
-            if (arr == null) {
-                showStatus(t("Нет связи с сервером рамок", "Can't reach the frames server"));
+        AvatarFrames.catalogAll((j, error) -> {
+            if (j == null) {
+                showStatus(t("Нет связи с сервером магазина", "Can't reach the shop server"));
                 return;
             }
             frames.clear();
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject f = arr.optJSONObject(i);
+            cards.clear();
+            JSONArray fa = j.optJSONArray("frames"), ca = j.optJSONArray("cards");
+            for (int i = 0; fa != null && i < fa.length(); i++) {
+                JSONObject f = fa.optJSONObject(i);
                 if (f != null) {
                     frames.add(f);
                 }
             }
-            adapter.notifyDataSetChanged();
-            if (frames.isEmpty()) {
-                showStatus(t("Рамок пока нет — загляните позже", "No frames yet — check back later"));
-            } else {
-                statusView.setVisibility(View.GONE);
+            for (int i = 0; ca != null && i < ca.length(); i++) {
+                JSONObject f = ca.optJSONObject(i);
+                if (f != null) {
+                    cards.add(f);
+                }
             }
+            catalogLoaded = true;
+            adapter.notifyDataSetChanged();
+            updateEmpty();
             loadMe();
         });
     }
@@ -175,6 +249,7 @@ public class FramesActivity extends BaseFragment {
                 }
             }
             equippedId = res.isNull("equipped") ? null : res.optInt("equipped");
+            equippedCardId = !res.has("equipped_card") || res.isNull("equipped_card") ? null : res.optInt("equipped_card");
             loaded = true;
             updateBalance();
             adapter.notifyDataSetChanged();
@@ -238,14 +313,14 @@ public class FramesActivity extends BaseFragment {
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             FrameCardView v = (FrameCardView) holder.itemView;
-            JSONObject f = frames.get(position);
+            JSONObject f = items().get(position);
             v.bind(f);
             v.setOnClickListener(view -> openFrame(f));
         }
 
         @Override
         public int getItemCount() {
-            return frames.size();
+            return items().size();
         }
     }
 
@@ -260,6 +335,9 @@ public class FramesActivity extends BaseFragment {
         private final StarsReactionsSheet.Particles particles = new StarsReactionsSheet.Particles(StarsReactionsSheet.Particles.TYPE_RADIAL, 25);
         private final RectF particlesBounds = new RectF();
         private final Path pillPath = new Path();
+        private final RectF cardRect = new RectF();
+        private final Path cardPath = new Path();
+        private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private JSONObject frame;
 
         FrameCardView(Context context) {
@@ -273,13 +351,15 @@ public class FramesActivity extends BaseFragment {
 
         void bind(JSONObject f) {
             frame = f;
+            requestLayout();
             invalidate();
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             int w = MeasureSpec.getSize(widthMeasureSpec);
-            setMeasuredDimension(w, (int) (w * 1.12f));
+            boolean card = frame != null && "card".equals(frame.optString("kind"));
+            setMeasuredDimension(w, card ? (int) ((w - dp(10)) * 205f / 336f + dp(70)) : (int) (w * 1.12f));
         }
 
         @Override
@@ -305,15 +385,38 @@ public class FramesActivity extends BaseFragment {
             canvas.drawRoundRect(r, dp(16), dp(16), bg);
 
             int id = frame.optInt("id");
-            float size = (w - 2 * m) * 0.40f, cx = w / 2f, cy = m + (h - 2 * m) * 0.42f;
-            avatar.setImageCoords(cx - size / 2f, cy - size / 2f, size, size);
-            avatar.setRoundRadius((int) (size / 2f));
-            avatar.draw(canvas);
-            AvatarFrames.drawFrame(canvas, id, cx, cy, size, 1f, this);
+            final boolean card = "card".equals(frame.optString("kind"));
+            float cx = w / 2f;
+            if (card) {
+                // the card skin itself, rounded like the wallet card
+                float cw = w - 2 * m - dp(16), chh = cw * 205f / 336f;
+                cardRect.set(cx - cw / 2f, m + dp(8), cx + cw / 2f, m + dp(8) + chh);
+                Bitmap skin = AvatarFrames.getCardSkinById(id, this);
+                canvas.save();
+                cardPath.rewind();
+                cardPath.addRoundRect(cardRect, cw * 25.2f / 336f, cw * 25.2f / 336f, Path.Direction.CW);
+                canvas.clipPath(cardPath);
+                if (skin != null) {
+                    canvas.drawBitmap(skin, null, cardRect, bitmapPaint);
+                } else {
+                    bitmapPaint.setColor(pillBg());
+                    canvas.drawRect(cardRect, bitmapPaint);
+                }
+                canvas.restore();
+                small.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                String title = frame.optString("title");
+                canvas.drawText(title, cx - small.measureText(title) / 2f, cardRect.bottom + dp(15), small);
+            } else {
+                float size = (w - 2 * m) * 0.40f, cy = m + (h - 2 * m) * 0.42f;
+                avatar.setImageCoords(cx - size / 2f, cy - size / 2f, size, size);
+                avatar.setRoundRadius((int) (size / 2f));
+                avatar.draw(canvas);
+                AvatarFrames.drawFrame(canvas, id, cx, cy, size, 1f, this);
+            }
 
             // price pill: light blue with the GRAM icon (like the gift price pill, but blue)
             boolean isOwned = owned.contains(id);
-            boolean isEquipped = equippedId != null && equippedId == id;
+            boolean isEquipped = card ? equippedCardId != null && equippedCardId == id : equippedId != null && equippedId == id;
             String label = isEquipped ? t("Надета", "Worn") : isOwned ? t("Надеть", "Wear") : frame.optString("price");
             boolean withIcon = !isOwned;
             float iconSize = dp(17);
@@ -363,16 +466,21 @@ public class FramesActivity extends BaseFragment {
             return;
         }
         final int id = f.optInt("id");
+        final boolean card = "card".equals(f.optString("kind"));
         final boolean isOwned = owned.contains(id);
-        final boolean isEquipped = equippedId != null && equippedId == id;
+        final boolean isEquipped = card ? equippedCardId != null && equippedCardId == id : equippedId != null && equippedId == id;
 
         BottomSheet sheet = new BottomSheet(context, false);
         LinearLayout ll = new LinearLayout(context);
         ll.setOrientation(LinearLayout.VERTICAL);
         ll.setPadding(dp(20), dp(16), dp(20), dp(16));
 
-        BigPreview preview = new BigPreview(context, id);
-        ll.addView(preview, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 230));
+        if (card) {
+            ll.addView(new CardPreview(context, id), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 210));
+        } else {
+            BigPreview preview = new BigPreview(context, id);
+            ll.addView(preview, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 230));
+        }
 
         TextView title = new TextView(context);
         title.setText(f.optString("title"));
@@ -408,7 +516,7 @@ public class FramesActivity extends BaseFragment {
         bgd.setColor(0xFF2A8DF0);
         button.setBackground(bgd);
         if (isEquipped) {
-            button.setText(t("Снять рамку", "Remove frame"));
+            button.setText(card ? t("Снять карточку", "Remove card") : t("Снять рамку", "Remove frame"));
         } else if (isOwned) {
             button.setText(t("Надеть", "Wear"));
         } else {
@@ -428,17 +536,24 @@ public class FramesActivity extends BaseFragment {
             final long self = UserConfig.getInstance(currentAccount).getClientUserId();
             try {
                 if (isOwned) {
-                    JSONObject body = new JSONObject().put("frame_id", isEquipped ? JSONObject.NULL : id);
+                    JSONObject body = new JSONObject().put(card ? "card_id" : "frame_id", isEquipped ? JSONObject.NULL : id);
                     AvatarFrames.call(currentAccount, "POST", "api/equip", body, (res, err) -> {
                         if (res == null) {
                             fail(button, error, err);
                             return;
                         }
-                        equippedId = isEquipped ? null : id;
-                        AvatarFrames.setLocalEquipped(self, equippedId);
+                        if (card) {
+                            equippedCardId = isEquipped ? null : id;
+                            AvatarFrames.setLocalCardEquipped(self, equippedCardId);
+                        } else {
+                            equippedId = isEquipped ? null : id;
+                            AvatarFrames.setLocalEquipped(self, equippedId);
+                        }
                         adapter.notifyDataSetChanged();
                         sheet.dismiss();
-                        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, isEquipped ? t("Рамка снята", "Frame removed") : t("Рамка надета", "Frame is on")).show();
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, card
+                                ? (isEquipped ? t("Карточка снята", "Card removed") : t("Карточка установлена", "Card is on"))
+                                : (isEquipped ? t("Рамка снята", "Frame removed") : t("Рамка надета", "Frame is on"))).show();
                     });
                 } else {
                     AvatarFrames.call(currentAccount, "POST", "api/buy", new JSONObject().put("frame_id", id), (res, err) -> {
@@ -447,13 +562,20 @@ public class FramesActivity extends BaseFragment {
                             return;
                         }
                         owned.add(id);
-                        equippedId = id;
                         balance = res.optString("balance", balance);
-                        AvatarFrames.setLocalEquipped(self, id);
+                        if (card) {
+                            equippedCardId = id;
+                            AvatarFrames.setLocalCardEquipped(self, id);
+                        } else {
+                            equippedId = id;
+                            AvatarFrames.setLocalEquipped(self, id);
+                        }
                         updateBalance();
                         adapter.notifyDataSetChanged();
                         sheet.dismiss();
-                        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("Рамка куплена и надета", "Frame bought and put on")).show();
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, card
+                                ? t("Карточка куплена и установлена", "Card bought and set")
+                                : t("Рамка куплена и надета", "Frame bought and put on")).show();
                     });
                 }
             } catch (Throwable e) {
@@ -470,6 +592,51 @@ public class FramesActivity extends BaseFragment {
         button.setAlpha(1f);
         error.setText(errorText(err));
         error.setVisibility(View.VISIBLE);
+    }
+
+    /** Big card preview in the purchase sheet: the skin with the wallet card's rounded corners. */
+    private static class CardPreview extends View {
+        private final int cardId;
+        private final RectF rect = new RectF();
+        private final Path path = new Path();
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        CardPreview(Context context, int cardId) {
+            super(context);
+            this.cardId = cardId;
+            textPaint.setTypeface(AndroidUtilities.bold());
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float ch = getHeight() - dp(8), cw = ch * 336f / 205f;
+            if (cw > getWidth()) {
+                cw = getWidth();
+                ch = cw * 205f / 336f;
+            }
+            rect.set((getWidth() - cw) / 2f, (getHeight() - ch) / 2f, (getWidth() + cw) / 2f, (getHeight() + ch) / 2f);
+            Bitmap skin = AvatarFrames.getCardSkinById(cardId, this);
+            canvas.save();
+            path.rewind();
+            path.addRoundRect(rect, cw * 25.2f / 336f, cw * 25.2f / 336f, Path.Direction.CW);
+            canvas.clipPath(path);
+            if (skin != null) {
+                canvas.drawBitmap(skin, null, rect, paint);
+            } else {
+                paint.setColor(pillBg());
+                canvas.drawRect(rect, paint);
+            }
+            canvas.restore();
+            // balance mock in the card's own layout
+            float s = cw / 336f;
+            Drawable icon = gramIcon(getContext(), 20);
+            icon.setBounds((int) (rect.left + 18 * s), (int) (rect.top + 80 * s), (int) (rect.left + 44 * s), (int) (rect.top + 106 * s));
+            icon.draw(canvas);
+            textPaint.setTextSize(24 * s);
+            textPaint.setColor(0xFFFFFFFF);
+            canvas.drawText("GRAM", rect.left + 52 * s, rect.top + 102 * s, textPaint);
+        }
     }
 
     private class BigPreview extends View {

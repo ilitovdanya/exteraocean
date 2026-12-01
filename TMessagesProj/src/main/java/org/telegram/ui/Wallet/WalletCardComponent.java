@@ -224,6 +224,30 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
     }
 
     private float[] stickerStyle;
+    // ExteraOcean: card skin from the shop (owner of the card) and its text accent
+    private long oceanSkinUser;
+    private int oceanAccent;
+
+    private void oceanSetSkinUser(long userId) {
+        oceanSkinUser = userId;
+        ((WalletCard2DView) cardView).setOceanSkinUser(userId);
+        com.exteragram.messenger.frames.AvatarFrames.getCardSkin(userId, this); // load + redraw us when ready
+        oceanCheckAccent();
+    }
+
+    private void oceanCheckAccent() {
+        final int accent = oceanSkinUser > 0 ? com.exteragram.messenger.frames.AvatarFrames.getCardAccent(oceanSkinUser) : 0;
+        if (accent == oceanAccent) return;
+        oceanAccent = accent;
+        usdBalanceView.setTextColor(accent != 0 ? accent : stickerStyle == null ? 0xFF87EFFF : WalletGiftPalette.tint(0xFF87EFFF, stickerStyle));
+        balanceView.invalidate();
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        oceanCheckAccent();
+        super.dispatchDraw(canvas);
+    }
 
     float[] getStickerStyle() {
         return stickerStyle;
@@ -431,7 +455,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
         // Refresh the number's recorded ink color even when sticker coverage is unchanged.
         cardNumberView.invalidate();
         ((WalletCard2DView) cardView).setStickerStyle(style);
-        usdBalanceView.setTextColor(WalletGiftPalette.tint(0xFF87EFFF, style));
+        usdBalanceView.setTextColor(oceanAccent != 0 ? oceanAccent : WalletGiftPalette.tint(0xFF87EFFF, style));
         cardHolderView.invalidate();
     }
 
@@ -628,6 +652,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
 
     public void update(GramWallet currentWallet) {
         if (currentWallet == null) return;
+        oceanSetSkinUser(UserConfig.getInstance(currentWallet.currentAccount).getClientUserId());
         setCardHolder(UserObject.getUserName(
                 UserConfig.getInstance(currentWallet.currentAccount).getCurrentUser()
         ).toUpperCase());
@@ -707,6 +732,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
     }
 
     public void setProfileCard(int account, TLRPC.User user, TL_wallet.card profileCard) {
+        if (user != null) oceanSetSkinUser(user.id);
         setCardHolder(UserObject.getUserName(user).toUpperCase(Locale.ROOT));
         if (!TextUtils.isEmpty(profileCard.address)) {
             setCardNumber(formatAddress(profileCard.address.toUpperCase(Locale.ROOT)));
@@ -734,7 +760,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
         text.append(LocaleController.getString(R.string.GramCurrency));
         text.setSpan(new android.text.style.CharacterStyle() {
             @Override public void updateDrawState(android.text.TextPaint paint) {
-                paint.setColor(stickerStyle == null ? 0xFF6DDCFF : WalletGiftPalette.tint(0xFF6DDCFF, stickerStyle));
+                paint.setColor(oceanAccent != 0 ? oceanAccent : stickerStyle == null ? 0xFF6DDCFF : WalletGiftPalette.tint(0xFF6DDCFF, stickerStyle));
             }
         }, labelStart, text.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
