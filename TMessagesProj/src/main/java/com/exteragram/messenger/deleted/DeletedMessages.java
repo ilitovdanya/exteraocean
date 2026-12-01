@@ -17,6 +17,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.Components.ColoredImageSpan;
 
 import java.util.ArrayList;
@@ -185,7 +186,7 @@ public final class DeletedMessages {
             return;
         }
         final ArrayList<Integer> copy = new ArrayList<>(ids);
-        AndroidUtilities.globalQueue.postRunnable(() -> {
+        Utilities.globalQueue.postRunnable(() -> {
             try {
                 SQLiteDatabase db = getHelper().getWritableDatabase();
                 db.beginTransaction();
@@ -206,7 +207,7 @@ public final class DeletedMessages {
     }
 
     private void persist(long key, ArrayList<Integer> ids) {
-        AndroidUtilities.globalQueue.postRunnable(() -> {
+        Utilities.globalQueue.postRunnable(() -> {
             try {
                 SQLiteDatabase db = getHelper().getWritableDatabase();
                 db.beginTransaction();
