@@ -138,7 +138,8 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
         PAUSE_ON_MINIMIZE_VIDEO,
         PAUSE_ON_MINIMIZE_VOICE,
         PAUSE_ON_MINIMIZE_ROUND,
-        SHOW_FORWARDS_COUNT;
+        SHOW_FORWARDS_COUNT,
+        SAVE_DELETED_MESSAGES; // ExteraOcean
 
         val id: Int = ordinal + 1
     }
@@ -384,6 +385,7 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
         items.add(UItem.asCustom(ChatsItem.MESSAGES_PREVIEW.id, messagesPreviewCell))
         items.add(uCheck(ChatsItem.REMOVE_MESSAGE_TAIL, getString(R.string.RemoveMessageTail), removeMessageTail, linkAlias = "removeMessageTail"))
         items.add(uCheck(ChatsItem.REPLACE_EDITED_WITH_ICON, LocaleController.formatString(R.string.ReplaceEditedWithIcon, getString(R.string.EditedMessage)), replaceEditedWithIcon, linkAlias = "replaceEditedWithIcon"))
+        items.add(uCheck(ChatsItem.SAVE_DELETED_MESSAGES, getString(R.string.SaveDeletedMessages), saveDeletedMessages, getString(R.string.SaveDeletedMessagesInfo), linkAlias = "saveDeletedMessages"))
         items.add(uCheck(ChatsItem.SHOW_ONLINE_STATUS, getString(R.string.ShowOnlineStatus), showOnlineStatus, linkAlias = "showOnlineStatus"))
         items.add(uCheck(ChatsItem.SHOW_FORWARDS_COUNT, getString(R.string.ShowForwardsCount), showForwardsCount, linkAlias = "showForwardsCount"))
         items.add(uCheck(ChatsItem.HIDE_SHARE_BUTTON, LocaleController.formatString(R.string.HideShareButton, getString(R.string.ShareFile)), hideShareButton, linkAlias = "hideShareButton"))
@@ -473,6 +475,7 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
                 toggleBooleanSettingAndRefresh(item) { replaceEditedWithIcon = it }
                 messagesPreviewCell?.refreshMessages()
             }
+            ChatsItem.SAVE_DELETED_MESSAGES -> toggleBooleanSettingAndRefresh(item) { saveDeletedMessages = it }
             ChatsItem.SHOW_ONLINE_STATUS -> {
                 toggleBooleanSettingAndRefresh(item) { showOnlineStatus = it }
                 messagesPreviewCell?.refreshMessages()

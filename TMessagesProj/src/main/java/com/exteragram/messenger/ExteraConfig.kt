@@ -356,6 +356,7 @@ var disableMarkdown by BooleanPref(false)
 var hideSendAsPeer by BooleanPref(false)
 var removeMessageTail by BooleanPref(true)
 var replaceEditedWithIcon by BooleanPref(true)
+var saveDeletedMessages by BooleanPref(true) // ExteraOcean
 var showOnlineStatus by BooleanPref(false)
 var showForwardsCount by BooleanPref(false)
 var hideShareButton by BooleanPref(true)

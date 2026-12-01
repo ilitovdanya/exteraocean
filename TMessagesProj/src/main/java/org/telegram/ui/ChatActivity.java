@@ -3252,6 +3252,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.didLoadSendAsPeers)
             .add(NotificationCenter.closeChatActivity)
             .add(NotificationCenter.messagesDeleted)
+            .add(NotificationCenter.oceanMessagesMarkedDeleted)
             .add(NotificationCenter.historyCleared)
             .add(NotificationCenter.messageReceivedByServer)
             .add(NotificationCenter.messageReceivedByAck)
@@ -24764,6 +24765,13 @@ public class ChatActivity extends BaseFragment implements
             if (updated && chatAdapter != null) {
                 chatAdapter.notifyDataSetChanged(false);
             }
+        } else if (id == NotificationCenter.oceanMessagesMarkedDeleted) {
+            // ExteraOcean: redraw messages that were deleted by someone else
+            final long deletedKey = (Long) args[0];
+            final ArrayList<Integer> deletedIds = (ArrayList<Integer>) args[1];
+            updateVisibleRows(messageObject -> messageObject != null
+                    && com.exteragram.messenger.deleted.DeletedMessages.keyFor(messageObject) == deletedKey
+                    && deletedIds.contains(messageObject.getId()));
         } else if (id == NotificationCenter.messagesDeleted) {
             boolean scheduled = (Boolean) args[2];
             if (scheduled != (chatMode == MODE_SCHEDULED)) {

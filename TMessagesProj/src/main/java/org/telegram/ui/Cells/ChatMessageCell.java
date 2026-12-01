@@ -16699,6 +16699,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         currentTimeString = new SpannableStringBuilder(timeString);
+        if (com.exteragram.messenger.deleted.DeletedMessages.isDeleted(currentMessageObject)) {
+            // ExteraOcean: grey trash icon before the time of a message deleted by someone else
+            currentTimeString = new SpannableStringBuilder(com.exteragram.messenger.deleted.DeletedMessages.getTrashIcon()).append(" ").append(currentTimeString);
+            additionalDrawableWidth += com.exteragram.messenger.deleted.DeletedMessages.getTrashIconWidth();
+        }
         if (currentMessageObject.isStakedDice()) {
             currentTimeString = SpannableStringBuilder.valueOf(TextUtils.concat("💎", StarsIntroActivity.formatTON(currentMessageObject.getStakedDiceAmount()), "  ", currentTimeString));
             currentTimeString = StarsIntroActivity.replaceDiamond(currentTimeString, 0.55f, null, 0, dp(-.33f), 1.05f);
@@ -18921,6 +18926,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     @SuppressLint("WrongCall")
+    @Override
+    public void draw(Canvas canvas) {
+        // ExteraOcean: messages deleted by someone else are drawn semi-transparent
+        if (currentMessageObject != null && getWidth() > 0 && getHeight() > 0 && com.exteragram.messenger.deleted.DeletedMessages.isDeleted(currentMessageObject)) {
+            int restore = canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), com.exteragram.messenger.deleted.DeletedMessages.DIMMED_ALPHA);
+            super.draw(canvas);
+            canvas.restoreToCount(restore);
+            return;
+        }
+        super.draw(canvas);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         drawInternal(canvas);

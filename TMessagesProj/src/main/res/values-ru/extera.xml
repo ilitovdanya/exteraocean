@@ -478,6 +478,8 @@
     <string name="AdminShortcuts">Быстрые админ-действия</string>
     <string name="HideKeyboardOnScroll">Скрывать клавиатуру при прокрутке</string>
     <string name="HideShareButton">Скрыть боковую кнопку \"%1$s\"</string>
+    <string name="SaveDeletedMessages">Сохранять удалённые сообщения</string>
+    <string name="SaveDeletedMessagesInfo">Сообщения, которые удалил собеседник, остаются в чате — полупрозрачными и со значком корзины</string>
     <string name="ReplaceEditedWithIcon">Заменять \"%1$s\" иконкой</string>
     <string name="MessageMenu">Меню сообщения</string>
     <string name="GroupMessageMenu">Группировать меню сообщения</string>
