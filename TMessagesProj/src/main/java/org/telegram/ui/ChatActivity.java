@@ -6746,6 +6746,8 @@ public class ChatActivity extends BaseFragment implements
                             canvas.translate(dp(24) * getSideMenuAlpha(), 0f);
                         }
                         cell.drawAvatarWithOnlineStatus(canvas, imageReceiver);
+                        // ExteraOcean: avatar frame of the sender
+                        com.exteragram.messenger.frames.AvatarFrames.draw(canvas, cell.getMessageObject(), imageReceiver, chatListView);
                         canvas.restore();
 
                         if (!replaceAnimation && child.getTranslationY() != 0) {

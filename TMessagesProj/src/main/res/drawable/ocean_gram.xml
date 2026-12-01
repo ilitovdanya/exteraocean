@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ExteraOcean: GRAM coin icon (same as ocGWallet), used in the frames shop price pills -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path android:fillColor="#FF2A8DF0" android:pathData="M32,0A32,32 0,1 1,32 64A32,32 0,1 1,32 0Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M20.5,20h23a3,3 0,0 1,2.5 4.6L34.6,43.3a3,3 0,0 1,-5.2 0L18,24.6A3,3 0,0 1,20.5 20Z" />
+    <path android:fillColor="#FF1D8FE8" android:pathData="M32,24.5l1.6,4.3 4.4,0.2 -3.4,2.8 1.2,4.3L32,33.6l-3.8,2.5 1.2,-4.3 -3.4,-2.8 4.4,-0.2 1.6,-4.3Z" />
+</vector>
