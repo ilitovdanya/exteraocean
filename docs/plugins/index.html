@@ -68,6 +68,8 @@ table{width:100%;border-collapse:collapse;margin:0 0 18px;font-size:14.5px;displ
 th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 th{background:var(--bg2);font-weight:600;white-space:nowrap}
 td code{white-space:nowrap}
+.btn{display:inline-block;background:var(--accent);color:#fff!important;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:12px}
+.btn:hover{filter:brightness(1.08)}
 .note{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:10px;margin:0 0 18px}
 .warn{border-left-color:var(--warn-line);background:var(--warn-bg)}
 .ok{border-left-color:var(--ok-line);background:var(--ok-bg)}
@@ -109,6 +111,7 @@ html[lang="ru"] [data-l="ru"],html[lang="en"] [data-l="en"]{display:revert}
   <a href="#intro"><span data-l="ru">Что такое плагины</span><span data-l="en">What plugins are</span></a>
   <a href="#install"><span data-l="ru">Установка плагина</span><span data-l="en">Installing a plugin</span></a>
   <a href="#quickstart"><span data-l="ru">Первый плагин за 5 минут</span><span data-l="en">First plugin in 5 minutes</span></a>
+  <a href="#example"><span data-l="ru">Пример: Ocean Tools</span><span data-l="en">Example: Ocean Tools</span></a>
   <a href="#metadata"><span data-l="ru">Метаданные</span><span data-l="en">Metadata</span></a>
   <a href="#lifecycle"><span data-l="ru">Жизненный цикл</span><span data-l="en">Lifecycle</span></a>
   <div class="grp"><span data-l="ru">Возможности</span><span data-l="en">Features</span></div>
@@ -232,6 +235,152 @@ __app_version__ = <span class="s">">=13.2.1"</span>
     <p data-l="en"><b>3.</b> Type <code>.hello</code> in any chat and your contact gets the greeting. Done!</p>
     <div class="note ok" data-l="ru"><p>Главное правило: если хук не обрабатывает событие, возвращайте пустой <code>HookResult()</code>. Тогда приложение делает всё как обычно.</p></div>
     <div class="note ok" data-l="en"><p>Golden rule: when a hook doesn't handle an event, return an empty <code>HookResult()</code>. The app then proceeds as usual.</p></div>
+  </section>
+
+  <!-- EXAMPLE: OCEAN TOOLS -->
+  <section id="example">
+    <h2 data-l="ru">Пример: плагин Ocean Tools</h2>
+    <h2 data-l="en">Example: Ocean Tools plugin</h2>
+    <p data-l="ru">Готовый плагин, на котором удобно всё попробовать: команды в чате, настройки и пункт в меню сообщения. Скачайте его, установите, а потом разберите код — он короткий.</p>
+    <p data-l="en">A ready plugin to try everything at once: chat commands, settings and a message menu item. Download it, install it, then read the code — it is short.</p>
+    <p><a class="btn" href="ocean_tools.plugin" download><span data-l="ru">⬇ Скачать ocean_tools.plugin</span><span data-l="en">⬇ Download ocean_tools.plugin</span></a></p>
+
+    <h3 data-l="ru">Как установить</h3>
+    <h3 data-l="en">How to install</h3>
+    <ol class="steps" data-l="ru">
+      <li>Скачайте файл <code>ocean_tools.plugin</code> на телефон (кнопка выше).</li>
+      <li>Откройте ExteraOcean и отправьте файл себе в <b>Избранное</b> (скрепка → Файл).</li>
+      <li>Нажмите на файл в чате — откроется окно плагина. Нажмите <b>Установить</b>.</li>
+      <li>Если плагины выключены, включите их: <b>Настройки → ExteraOcean → Плагины</b>.</li>
+      <li>Напишите в любой чат <code>.ping</code> — вместо команды уйдёт «🏓 pong» со временем.</li>
+    </ol>
+    <ol class="steps" data-l="en">
+      <li>Download <code>ocean_tools.plugin</code> to your phone (button above).</li>
+      <li>Open ExteraOcean and send the file to your <b>Saved Messages</b> (paperclip → File).</li>
+      <li>Tap the file in the chat — the plugin sheet opens. Tap <b>Install</b>.</li>
+      <li>If plugins are off, turn them on: <b>Settings → ExteraOcean → Plugins</b>.</li>
+      <li>Type <code>.ping</code> in any chat — “🏓 pong” with the time is sent instead.</li>
+    </ol>
+
+    <h3 data-l="ru">Что умеет</h3>
+    <h3 data-l="en">What it does</h3>
+    <table>
+      <tr><th data-l="ru">Вы пишете</th><th data-l="en">You type</th><th data-l="ru">Уходит в чат</th><th data-l="en">Sent to the chat</th></tr>
+      <tr><td><code>.ping</code></td><td>🏓 pong · 09:15:52</td></tr>
+      <tr><td><code>.calc 2+2*3</code></td><td>🧮 2+2*3 = 8</td></tr>
+      <tr><td><code>.rev привет</code></td><td>тевирп</td></tr>
+      <tr><td><code>.caps привет</code></td><td>ПРИВЕТ</td></tr>
+      <tr><td><code>.help</code></td><td><span data-l="ru">список команд</span><span data-l="en">command list</span></td></tr>
+    </table>
+    <p data-l="ru">Ещё: зажмите любое сообщение — в меню появится <b>«ID сообщения»</b>, он копирует ID. В списке плагинов у Ocean Tools есть настройки: выключатель команд и префикс (например, <code>!</code> вместо точки).</p>
+    <p data-l="en">Also: long-press any message — the menu gets <b>“ID сообщения”</b> (message ID), which copies the ID. Ocean Tools has settings in the plugin list: a commands switch and the prefix (e.g. <code>!</code> instead of a dot).</p>
+
+    <h3 data-l="ru">Как он устроен</h3>
+    <h3 data-l="en">How it works</h3>
+    <p data-l="ru"><b>1. Импорты и метаданные.</b> Импортируем нужное из SDK и описываем плагин. <code>__id__</code> — уникальное имя, по нему работают обновления и настройки.</p>
+    <p data-l="en"><b>1. Imports and metadata.</b> Import what you need from the SDK and describe the plugin. <code>__id__</code> is the unique name used for updates and settings.</p>
+<pre><code><span class="k">from</span> base_plugin <span class="k">import</span> BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+<span class="k">from</span> android_utils <span class="k">import</span> copy_to_clipboard, log
+<span class="k">from</span> ui.bulletin <span class="k">import</span> BulletinHelper
+<span class="k">from</span> ui.settings <span class="k">import</span> Header, Switch, Input, Divider
+
+__id__ = <span class="s">&quot;ocean_tools&quot;</span>
+__name__ = <span class="s">&quot;Ocean Tools&quot;</span>
+__description__ = <span class="s">&quot;Тестовый плагин ExteraOcean: команды .ping .calc .rev .caps .help&quot;</span>
+__author__ = <span class="s">&quot;ExteraOcean&quot;</span>
+__version__ = <span class="s">&quot;1.0.0&quot;</span>
+__app_version__ = <span class="s">&quot;&gt;=13.2.1&quot;</span></code></pre>
+    <p data-l="ru"><b>2. Загрузка.</b> <code>on_plugin_load</code> вызывается при включении плагина. Здесь подписываемся на отправку сообщений и добавляем пункт в меню сообщения.</p>
+    <p data-l="en"><b>2. Loading.</b> <code>on_plugin_load</code> runs when the plugin is enabled. Here we subscribe to outgoing messages and add a message menu item.</p>
+<pre><code><span class="k">class</span> <span <span class="k">class</span>="f">OceanTools</span>(BasePlugin):
+    <span class="k">def</span> <span <span class="k">class</span>="f">on_plugin_load</span>(self):
+        self.add_on_send_message_hook()          <span class="c"># get every outgoing message</span>
+        self.add_menu_item(MenuItemData(          <span class="c"># add an item to the message menu</span>
+            menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+            text=<span class="s">&quot;ID сообщения&quot;</span>,
+            icon=<span class="s">&quot;msg_copy&quot;</span>,
+            on_click=self._copy_message_id,
+        ))
+        log(<span class="s">&quot;[ocean_tools] loaded&quot;</span>)</code></pre>
+    <p data-l="ru"><b>3. Настройки.</b> <code>create_settings</code> возвращает список элементов экрана настроек. Значения читаются через <code>self.get_setting(key, default)</code>.</p>
+    <p data-l="en"><b>3. Settings.</b> <code>create_settings</code> returns the items of the settings screen. Read values with <code>self.get_setting(key, default)</code>.</p>
+<pre><code>    <span class="k">def</span> <span <span class="k">class</span>="f">create_settings</span>(self):
+        <span class="k">return</span> [
+            Header(text=<span class="s">&quot;Ocean Tools&quot;</span>),
+            Switch(key=<span class="s">&quot;enabled&quot;</span>, text=<span class="s">&quot;Команды включены&quot;</span>, default=<span class="k">True</span>,
+                   subtext=<span class="s">&quot;.ping, .calc, .rev, .caps, .help&quot;</span>),
+            Input(key=<span class="s">&quot;prefix&quot;</span>, text=<span class="s">&quot;Префикс команд&quot;</span>, default=<span class="s">&quot;.&quot;</span>,
+                  subtext=<span class="s">&quot;Символ, с которого начинаются команды&quot;</span>),
+            Divider(text=<span class="s">&quot;Документация: oceangram.pro/plugins&quot;</span>),
+        ]</code></pre>
+    <p data-l="ru"><b>4. Перехват отправки.</b> Главная часть. Для каждого исходящего сообщения решаем, что делать:</p>
+    <p data-l="en"><b>4. The send hook.</b> The main part. For every outgoing message we decide what to do:</p>
+    <div class="cards">
+      <div class="card"><b>HookResult()</b><span data-l="ru">не наше — отправить как есть</span><span data-l="en">not ours — send as is</span></div>
+      <div class="card"><b>MODIFY</b><span data-l="ru">заменить текст и отправить</span><span data-l="en">replace the text and send</span></div>
+      <div class="card"><b>CANCEL</b><span data-l="ru">ничего не отправлять (например, ошибка в .calc)</span><span data-l="en">send nothing (e.g. an error in .calc)</span></div>
+    </div>
+<pre><code>    <span class="k">def</span> <span <span class="k">class</span>="f">on_send_message_hook</span>(self, account, params):
+        text = params.message
+        <span class="k">if</span> <span class="k">not</span> <span class="k">isinstance</span>(text, str) <span class="k">or</span> <span class="k">not</span> self.get_setting(<span class="s">&quot;enabled&quot;</span>, <span class="k">True</span>):
+            <span class="k">return</span> HookResult()                   <span class="c"># not ours: send as usual</span>
+        prefix = self.get_setting(<span class="s">&quot;prefix&quot;</span>, <span class="s">&quot;.&quot;</span>) <span class="k">or</span> <span class="s">&quot;.&quot;</span>
+        <span class="k">if</span> <span class="k">not</span> text.startswith(prefix):
+            <span class="k">return</span> HookResult()
+
+        cmd, _, arg = text[len(prefix):].partition(<span class="s">&quot; &quot;</span>)
+        reply = self._run(cmd.lower(), arg.strip(), prefix)
+        <span class="k">if</span> reply <span class="k">is</span> <span class="k">None</span>:
+            <span class="k">return</span> HookResult()                   <span class="c"># unknown command: send as is</span>
+        <span class="k">if</span> reply <span class="k">is</span> _CANCEL:
+            <span class="k">return</span> HookResult(strategy=HookStrategy.CANCEL)   <span class="c"># error: send nothing</span>
+
+        params.message = reply                    <span class="c"># replace the text</span>
+        <span class="k">return</span> HookResult(strategy=HookStrategy.MODIFY, params=params)</code></pre>
+    <p data-l="ru"><b>5. Команды.</b> Обычная функция: получает имя команды и аргумент, возвращает новый текст или <code>None</code>, если команда не наша.</p>
+    <p data-l="en"><b>5. Commands.</b> A plain function: takes the command name and argument and returns the new text, or <code>None</code> if the command is not ours.</p>
+<pre><code>    <span class="k">def</span> <span <span class="k">class</span>="f">_run</span>(self, cmd, arg, p):
+        <span class="k">if</span> cmd == <span class="s">&quot;ping&quot;</span>:
+            <span class="k">return</span> <span class="s">f&quot;🏓 pong · {datetime.now():%H:%M:%S}&quot;</span>
+        <span class="k">if</span> cmd == <span class="s">&quot;rev&quot;</span> <span class="k">and</span> arg:
+            <span class="k">return</span> arg[::-1]
+        <span class="k">if</span> cmd == <span class="s">&quot;caps&quot;</span> <span class="k">and</span> arg:
+            <span class="k">return</span> arg.upper()
+        <span class="c"># .calc and .help are in the full file</span>
+        <span class="k">return</span> <span class="k">None</span></code></pre>
+    <p data-l="ru"><b>6. Пункт меню.</b> В <code>context</code> приходит нажатое сообщение. Копируем его ID и показываем плашку внизу экрана.</p>
+    <p data-l="en"><b>6. Menu item.</b> <code>context</code> carries the pressed message. We copy its ID and show a bulletin at the bottom.</p>
+<pre><code>    <span class="k">def</span> <span <span class="k">class</span>="f">_copy_message_id</span>(self, context):
+        message = context.get(<span class="s">&quot;message&quot;</span>)          <span class="c"># MessageObject of the pressed message</span>
+        <span class="k">if</span> message <span class="k">is</span> <span class="k">None</span>:
+            <span class="k">return</span>
+        copy_to_clipboard(str(message.getId()))
+        BulletinHelper.show_copied_to_clipboard(<span class="s">f&quot;ID {message.getId()} скопирован&quot;</span>)</code></pre>
+    <div class="note ok" data-l="ru"><p>Калькулятор в <code>.calc</code> разбирает выражение через <code>ast</code> и принимает только числа и арифметику. Никогда не используйте <code>eval()</code> для текста, который вводит пользователь.</p></div>
+    <div class="note ok" data-l="en"><p><code>.calc</code> parses the expression with <code>ast</code> and accepts only numbers and arithmetic. Never use <code>eval()</code> on text a user types.</p></div>
+
+    <h3 data-l="ru">Сделайте свою команду</h3>
+    <h3 data-l="en">Add your own command</h3>
+    <ol class="steps" data-l="ru">
+      <li>Откройте <code>ocean_tools.plugin</code> в любом редакторе (на телефоне подойдёт любой текстовый редактор).</li>
+      <li>В функцию <code>_run</code> добавьте свою команду, например <code>.time</code>:</li>
+    </ol>
+    <ol class="steps" data-l="en">
+      <li>Open <code>ocean_tools.plugin</code> in any editor (any text editor on the phone works).</li>
+      <li>Add your command to <code>_run</code>, for example <code>.time</code>:</li>
+    </ol>
+<pre><code>        <span class="k">if</span> cmd == <span class="s">&quot;time&quot;</span>:
+            <span class="k">return</span> <span class="s">f&quot;🕒 Сейчас {datetime.now():%H:%M}&quot;</span></code></pre>
+    <ol class="steps" data-l="ru" start="3" style="counter-reset:s 2">
+      <li>Увеличьте <code>__version__</code>, например до <code>1.0.1</code>.</li>
+      <li>Отправьте файл в Избранное, нажмите на него и выберите <b>Обновить</b>. Настройки сохранятся.</li>
+      <li>Если плагин не загрузился, в списке плагинов будет текст ошибки — см. <a href="#logging">Логи и отладка</a>.</li>
+    </ol>
+    <ol class="steps" data-l="en" start="3" style="counter-reset:s 2">
+      <li>Bump <code>__version__</code>, e.g. to <code>1.0.1</code>.</li>
+      <li>Send the file to Saved Messages, tap it and choose <b>Update</b>. Settings are kept.</li>
+      <li>If the plugin fails to load, the plugin list shows the error — see <a href="#logging">Logging &amp; debugging</a>.</li>
+    </ol>
   </section>
 
   <!-- METADATA -->

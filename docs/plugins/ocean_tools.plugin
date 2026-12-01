@@ -1,0 +1,123 @@
+import ast
+import operator
+from datetime import datetime
+
+from base_plugin import BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+from android_utils import copy_to_clipboard, log
+from ui.bulletin import BulletinHelper
+from ui.settings import Header, Switch, Input, Divider
+
+__id__ = "ocean_tools"
+__name__ = "Ocean Tools"
+__description__ = "Тестовый плагин ExteraOcean: команды .ping .calc .rev .caps .help и пункт «ID сообщения» в меню"
+__author__ = "ExteraOcean"
+__version__ = "1.0.0"
+__app_version__ = ">=13.2.1"
+
+
+# --- safe calculator: only numbers and + - * / // % ** and brackets ---
+_OPS = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+    ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod,
+    ast.Pow: operator.pow, ast.USub: operator.neg, ast.UAdd: operator.pos,
+}
+
+
+def _calc(node):
+    if isinstance(node, ast.Expression):
+        return _calc(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+        left, right = _calc(node.left), _calc(node.right)
+        if isinstance(node.op, ast.Pow) and abs(right) > 100:
+            raise ValueError("слишком большая степень")
+        return _OPS[type(node.op)](left, right)
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+        return _OPS[type(node.op)](_calc(node.operand))
+    raise ValueError("недопустимое выражение")
+
+
+def _fmt(x):
+    if isinstance(x, float) and x.is_integer():
+        x = int(x)
+    return f"{x:,}".replace(",", " ") if isinstance(x, int) else f"{x:.10g}"
+
+
+_CANCEL = object()
+
+
+class OceanTools(BasePlugin):
+    def on_plugin_load(self):
+        self.add_on_send_message_hook()
+        self.add_menu_item(MenuItemData(
+            menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+            text="ID сообщения",
+            icon="msg_copy",
+            on_click=self._copy_message_id,
+        ))
+        log("[ocean_tools] loaded")
+
+    def create_settings(self):
+        return [
+            Header(text="Ocean Tools"),
+            Switch(key="enabled", text="Команды включены", default=True,
+                   subtext=".ping, .calc, .rev, .caps, .help"),
+            Input(key="prefix", text="Префикс команд", default=".",
+                  subtext="Символ, с которого начинаются команды"),
+            Divider(text="Тестовый плагин ExteraOcean. Документация: oceangram.pro/plugins"),
+        ]
+
+    # ---------- commands ----------
+    def on_send_message_hook(self, account, params):
+        text = params.message
+        if not isinstance(text, str) or not self.get_setting("enabled", True):
+            return HookResult()
+        prefix = self.get_setting("prefix", ".") or "."
+        if not text.startswith(prefix):
+            return HookResult()
+
+        cmd, _, arg = text[len(prefix):].partition(" ")
+        cmd, arg = cmd.lower(), arg.strip()
+        reply = self._run(cmd, arg, prefix)
+        if reply is None:
+            return HookResult()  # not our command: send as is
+        if reply is _CANCEL:
+            return HookResult(strategy=HookStrategy.CANCEL)  # our command failed: send nothing
+
+        params.message = reply
+        return HookResult(strategy=HookStrategy.MODIFY, params=params)
+
+    def _run(self, cmd, arg, p):
+        if cmd == "ping":
+            return f"🏓 pong · {datetime.now():%H:%M:%S}"
+        if cmd == "calc":
+            if not arg:
+                BulletinHelper.show_error(f"Пример: {p}calc 2+2*3")
+                return _CANCEL
+            try:
+                return f"🧮 {arg} = {_fmt(_calc(ast.parse(arg, mode='eval')))}"
+            except ZeroDivisionError:
+                BulletinHelper.show_error("Деление на ноль")
+            except Exception as e:
+                BulletinHelper.show_error(f"Не посчитать: {e}")
+            return _CANCEL
+        if cmd == "rev" and arg:
+            return arg[::-1]
+        if cmd == "caps" and arg:
+            return arg.upper()
+        if cmd == "help":
+            return (f"🌊 Ocean Tools\n"
+                    f"{p}ping — проверка\n"
+                    f"{p}calc 2+2 — калькулятор\n"
+                    f"{p}rev текст — перевернуть\n"
+                    f"{p}caps текст — КАПСОМ")
+        return None
+
+    # ---------- message menu ----------
+    def _copy_message_id(self, context):
+        message = context.get("message")
+        if message is None:
+            return
+        copy_to_clipboard(str(message.getId()))
+        BulletinHelper.show_copied_to_clipboard(f"ID {message.getId()} скопирован")
