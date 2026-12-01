@@ -73,7 +73,8 @@ public class TLRPC {
     public static final int MESSAGE_FLAG_HAS_BOT_ID         = 0x00000800;
     public static final int MESSAGE_FLAG_EDITED             = 0x00008000;
 
-    public static final int LAYER = 233;
+    // ExteraOcean: OceanGram server (telesrv) speaks layer 232; 233 only adds widget objects + toggleForum.sidebar
+    public static final int LAYER = 232;
 
     public static abstract class EmailVerifyPurpose extends TLObject {
 
@@ -64502,7 +64503,7 @@ public class TLRPC {
     }
 
     public static class TL_channels_toggleForum extends TLObject {
-        public static final int constructor = 0xa2952b54;
+        public static final int constructor = 0x3ff75734; // ExteraOcean: layer 232 form (0xa2952b54 in 233)
 
         public InputChannel channel;
         public boolean enabled;
@@ -64518,7 +64519,7 @@ public class TLRPC {
             channel.serializeToStream(stream);
             stream.writeBool(enabled);
             stream.writeBool(tabs);
-            stream.writeBool(sidebar);
+            // ExteraOcean: sidebar flag does not exist in layer 232
         }
     }
 
