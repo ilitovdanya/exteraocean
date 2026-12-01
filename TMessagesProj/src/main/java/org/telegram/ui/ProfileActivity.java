@@ -535,7 +535,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int actionBarBackgroundColor;
     private TopView topView;
     private long userId;
-    private final int[] oceanLocAvatar = new int[2], oceanLocContainer = new int[2];
+    private final android.graphics.Rect oceanRectAvatar = new android.graphics.Rect(), oceanRectContainer = new android.graphics.Rect();
 
     // ExteraOcean: draws the avatar frame around the collapsed profile avatar (hidden while the photo is expanded)
     private void oceanDrawProfileFrame(Canvas canvas, View container) {
@@ -543,11 +543,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 || avatarContainer.getVisibility() != View.VISIBLE || avatarContainer.getAlpha() <= 0f || avatarImage.getWidth() <= 0) {
             return;
         }
-        avatarImage.getLocationInWindow(oceanLocAvatar);
-        container.getLocationInWindow(oceanLocContainer);
-        float size = avatarImage.getWidth() * avatarContainer.getScaleX();
-        float cx = oceanLocAvatar[0] - oceanLocContainer[0] + size / 2f;
-        float cy = oceanLocAvatar[1] - oceanLocContainer[1] + size / 2f;
+        // real on-screen bounds of the avatar view (all parent scales/translations applied)
+        if (!avatarImage.getGlobalVisibleRect(oceanRectAvatar) || !container.getGlobalVisibleRect(oceanRectContainer)) {
+            return;
+        }
+        if (oceanRectAvatar.width() < avatarImage.getWidth() * avatarContainer.getScaleX() * 0.9f) {
+            return; // partly clipped (scrolling away): skip rather than draw it shifted
+        }
+        float viewScale = oceanRectAvatar.width() / (float) avatarImage.getWidth();
+        // the photo itself is drawn inside the stories inset
+        float size = (avatarImage.getWidth() - 2f * avatarImage.getStoriesInset()) * viewScale;
+        float cx = oceanRectAvatar.exactCenterX() - oceanRectContainer.left;
+        float cy = oceanRectAvatar.exactCenterY() - oceanRectContainer.top;
         com.exteragram.messenger.frames.AvatarFrames.draw(canvas, userId, cx, cy, size, avatarContainer.getAlpha(), container);
     }
     private long chatId;
