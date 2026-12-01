@@ -539,7 +539,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     // ExteraOcean: draws the avatar frame around the collapsed profile avatar (hidden while the photo is expanded)
     private void oceanDrawProfileFrame(Canvas canvas, View container) {
-        if (userId <= 0 || avatarImage == null || avatarContainer == null || expandProgress > 0f
+        if (userId <= 0 || avatarImage == null || avatarContainer == null || oceanExpand > 0f || isPulledDown
                 || avatarContainer.getVisibility() != View.VISIBLE || avatarContainer.getAlpha() <= 0f || avatarImage.getWidth() <= 0) {
             return;
         }
@@ -628,6 +628,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private float onlineX;
     private float onlineY;
     private float expandProgress;
+    private float oceanExpand; // ExteraOcean: real current expand progress (0 when the header is collapsed)
     private float listViewVelocityY;
     private ValueAnimator expandAnimator;
     private float currentExpandAnimatorValue;
@@ -9251,8 +9252,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             float h = openAnimationInProgress ? initialAnimationExtraHeight : extraHeight;
+            final float oceanPrevExpand = oceanExpand;
+            oceanExpand = 0f; // ExteraOcean: expandProgress is never reset after collapsing, track it ourselves
             if (h > headerExtraHeight || isPulledDown) {
                 expandProgress = Math.max(0f, Math.min(1f, (h - headerExtraHeight) / (listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight())));
+                oceanExpand = expandProgress;
                 avatarScale = lerp(96 / 42f, 138 / 42f, Math.min(1f, expandProgress * 3f)) / 100f * 42f;
                 pullUpProgress = 0.0f;
 
@@ -9440,6 +9444,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         updateCollectibleHint();
                     }
                 }
+            }
+
+            if (oceanPrevExpand > 0f && oceanExpand == 0f && avatarContainer2 != null) {
+                avatarContainer2.invalidate(); // bring the avatar frame back after the photo collapses
             }
 
             if (openAnimationInProgress && playProfileAnimation == 2) {

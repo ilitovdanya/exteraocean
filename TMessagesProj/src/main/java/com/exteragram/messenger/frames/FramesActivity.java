@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -26,6 +27,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ImageReceiver;
+import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
@@ -37,6 +39,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Stars.StarsReactionsSheet;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -253,6 +256,10 @@ public class FramesActivity extends BaseFragment {
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint small = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
+        // twinkling stars inside the price pill, like the price pill in the gifts shop
+        private final StarsReactionsSheet.Particles particles = new StarsReactionsSheet.Particles(StarsReactionsSheet.Particles.TYPE_RADIAL, 25);
+        private final RectF particlesBounds = new RectF();
+        private final Path pillPath = new Path();
         private JSONObject frame;
 
         FrameCardView(Context context) {
@@ -316,6 +323,20 @@ public class FramesActivity extends BaseFragment {
             r.set(cx - pw / 2f, py, cx + pw / 2f, py + ph);
             pill.setColor(pillBg());
             canvas.drawRoundRect(r, ph / 2f, ph / 2f, pill);
+            if (withIcon && LiteMode.isEnabled(LiteMode.FLAG_PARTICLES)) {
+                if (!particlesBounds.equals(r)) {
+                    particlesBounds.set(r);
+                    particles.setBounds(r);
+                    pillPath.rewind();
+                    pillPath.addRoundRect(r, ph / 2f, ph / 2f, Path.Direction.CW);
+                }
+                particles.process();
+                canvas.save();
+                canvas.clipPath(pillPath);
+                particles.draw(canvas, Theme.multAlpha(pillText(), .55f));
+                canvas.restore();
+                postInvalidateOnAnimation();
+            }
             float x = r.left + dp(10);
             if (withIcon) {
                 Drawable icon = gramIcon(getContext(), 17);
