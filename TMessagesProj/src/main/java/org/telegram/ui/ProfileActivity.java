@@ -535,6 +535,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int actionBarBackgroundColor;
     private TopView topView;
     private long userId;
+    private final int[] oceanLocAvatar = new int[2], oceanLocContainer = new int[2];
+
+    // ExteraOcean: draws the avatar frame around the collapsed profile avatar (hidden while the photo is expanded)
+    private void oceanDrawProfileFrame(Canvas canvas, View container) {
+        if (userId <= 0 || avatarImage == null || avatarContainer == null || expandProgress > 0f
+                || avatarContainer.getVisibility() != View.VISIBLE || avatarContainer.getAlpha() <= 0f || avatarImage.getWidth() <= 0) {
+            return;
+        }
+        avatarImage.getLocationInWindow(oceanLocAvatar);
+        container.getLocationInWindow(oceanLocContainer);
+        float size = avatarImage.getWidth() * avatarContainer.getScaleX();
+        float cx = oceanLocAvatar[0] - oceanLocContainer[0] + size / 2f;
+        float cy = oceanLocAvatar[1] - oceanLocContainer[1] + size / 2f;
+        com.exteragram.messenger.frames.AvatarFrames.draw(canvas, userId, cx, cy, size, avatarContainer.getAlpha(), container);
+    }
     private long chatId;
     private long topicId;
     public boolean saved;
@@ -5544,6 +5559,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 super.dispatchDraw(canvas);
+                oceanDrawProfileFrame(canvas, this); // ExteraOcean: avatar frame
                 if (transitionTitleText != null) {
                     canvas.save();
                     canvas.translate(nameTextView.getX(), nameTextView.getY());
