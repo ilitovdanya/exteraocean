@@ -28,6 +28,7 @@ import android.view.animation.LinearInterpolator;
 import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.Utilities;
@@ -279,6 +280,15 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 final int half = (int) (giftSize / 2f);
                 canvas.save();
                 canvas.rotate(tilt);
+                final ImageReceiver ir = emojiDrawable.getImageReceiver();
+                if (ir != null) { // gifts in drops are still pictures
+                    ir.setAllowStartAnimation(false);
+                    if (ir.getLottieAnimation() != null) {
+                        ir.getLottieAnimation().stop();
+                    } else {
+                        ir.stopAnimation();
+                    }
+                }
                 emojiDrawable.setBounds(-half, -half, half, half);
                 emojiDrawable.setAlpha((int) (0xFF * alpha));
                 emojiDrawable.draw(canvas);
@@ -442,13 +452,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
     }
 
-    private void drawLens(Canvas canvas) {
+    private void drawLens(Canvas canvas, boolean top) {
         if (lensBitmap == null || lensBroken) return;
         lensPath.rewind();
         boolean any = false;
         for (int i = 0; i < gifts.size(); ++i) {
             final Gift g = gifts.get(i);
-            if (!g.dLens) continue;
+            if (!g.dLens || isTopDrop(g) != top) continue;
             any = true;
             lensRect.set(-g.dR * g.dSx, -g.dR * g.dSy, g.dR * g.dSx, g.dR * g.dSy);
             lensTmpPath.rewind();
@@ -472,7 +482,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 float dx = px, dy = py;
                 for (int i = 0; i < gifts.size(); ++i) {
                     final Gift g = gifts.get(i);
-                    if (!g.dLens) continue;
+                    if (!g.dLens || isTopDrop(g) != top) continue;
                     final float R = g.dR;
                     final float reach = R * Math.max(g.dSx, g.dSy) * 1.3f;
                     final float qx = px - g.dX, qy = py - g.dY;
@@ -503,6 +513,50 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         canvas.clipPath(lensPath);
         canvas.drawBitmapMesh(lensBitmap, MESH_W, mh, meshVerts, 0, null, 0, lensPaint);
         canvas.restore();
+    }
+
+    /** Layer above the avatar: ProfileActivity adds it to the header after the avatar (with a higher Z). */
+    public final View topLayer;
+    {
+        topLayer = new View(getContext()) {
+            @Override
+            protected void onDraw(@NonNull Canvas canvas) {
+                if (capturingLens || !bubblesEnabled()) return;
+                drawTopDrops(canvas);
+            }
+        };
+        topLayer.setWillNotDraw(false);
+    }
+
+    private boolean isTopDrop(Gift g) {
+        return g == draggingGift || g == popGift || g.returning;
+    }
+
+    private void drawTopDrops(Canvas canvas) {
+        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) return;
+        // same coordinate space: both views fill the header container
+        canvas.save();
+        canvas.translate(getX() - topLayer.getX(), getY() - topLayer.getY());
+        drawLens(canvas, true);
+        for (int order = 1; order < 4; ++order) {
+            for (int i = 0; i < gifts.size(); ++i) {
+                final Gift gift = gifts.get(i);
+                final int o = gift == draggingGift ? 3 : gift == popGift ? 2 : gift.returning ? 1 : 0;
+                if (o != order) continue;
+                drawDrop(canvas, gift);
+            }
+        }
+        canvas.restore();
+    }
+
+    private float lastPop;
+
+    private void drawDrop(Canvas canvas, Gift gift) {
+        final float r = dp(BUBBLE_RADIUS_DP);
+        final float grow = growOf(gift, lastPop);
+        final float giftSize = dp(GIFT_SIZE_DP) * (gift.dR / r) * lerp(1f, 1.3f, grow);
+        final float wobble = gift.dSx / Math.max(0.01f, gift.stretch);
+        gift.drawBubble(canvas, gift.dX, gift.dY, gift.dR, giftSize, wobble, gift.dAlpha);
     }
 
     private long lastFrameTime;
@@ -598,10 +652,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 g.gradient = new RadialGradient(0, 0, dp(22.5f), new int[]{g.color, Theme.multAlpha(g.color, 0.0f)}, new float[]{0, 1}, Shader.TileMode.CLAMP);
                 g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 g.gradientPaint.setShader(g.gradient);
+                // ExteraOcean "Profile v2": big static gifts (drops magnify them up to ~75dp)
+                final int cacheType = bubblesEnabled() ? AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_LARGE_140 : AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
                 if (g.document != null) {
-                    g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, g.document);
+                    g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, cacheType, g.document);
                 } else {
-                    g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, g.documentId);
+                    g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, cacheType, g.documentId);
                 }
                 g.animatedFloat = new AnimatedFloat(this, 0, 320, null);
                 g.animatedFloat.force(0.0f);
@@ -935,29 +991,15 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (gift.returning) fast = true;
         }
 
-        // 5. refraction under all drops (not clipped: held drops travel over the whole screen)
-        canvas.restore();
-        canvas.save();
-        drawLens(canvas);
-
-        // 6. drops: at home clipped to the header; held, popped and returning ones over everything
-        for (int order = 0; order < 4; ++order) {
-            if (order == 0) {
-                canvas.save();
-                canvas.clipRect(0, 0, getWidth(), expandY);
-            } else if (order == 1) {
-                canvas.restore();
-            }
-            for (int i = 0; i < gifts.size(); ++i) {
-                final Gift gift = gifts.get(i);
-                final int o = gift == draggingGift ? 3 : gift == popGift ? 2 : gift.returning ? 1 : 0;
-                if (o != order) continue;
-                final float grow = growOf(gift, pop);
-                final float giftSize = dp(GIFT_SIZE_DP) * (gift.dR / r) * lerp(1f, 1.3f, grow);
-                final float wobble = gift.dSx / Math.max(0.01f, gift.stretch);
-                gift.drawBubble(canvas, gift.dX, gift.dY, gift.dR, giftSize, wobble, gift.dAlpha);
-            }
+        // 5. drops at home: refraction + drops, clipped to the header, under the avatar
+        lastPop = pop;
+        drawLens(canvas, false);
+        for (int i = 0; i < gifts.size(); ++i) {
+            final Gift gift = gifts.get(i);
+            if (!isTopDrop(gift)) drawDrop(canvas, gift);
         }
+        // 6. held / popped / returning drops: above the avatar, over the whole screen
+        topLayer.invalidate();
 
         lensWanted = visible && !lensBroken;
         lensFast = fast;
