@@ -608,6 +608,8 @@
     <string name="HideShareButton">Hide Side \"%1$s\" Button</string>
     <string name="SaveDeletedMessages">Keep Deleted Messages</string>
     <string name="SaveDeletedMessagesInfo">Messages deleted by others stay in the chat, dimmed and marked with a trash icon</string>
+    <string name="OceanProfileV2">Profile v2</string>
+    <string name="OceanProfileV2Info">Pinned gifts float around the profile photo in bubbles. Tap a bubble to open the gift, hold and drag to move it</string>
     <string name="ReplaceEditedWithIcon">Replace \"%1$s\" with an Icon</string>
     <string name="MessageMenu">Message Menu</string>
     <string name="GroupMessageMenu">Group Message Menu</string>

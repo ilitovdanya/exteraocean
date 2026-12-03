@@ -13,12 +13,16 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
@@ -209,6 +213,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public final RectF bounds = new RectF();
         public final ButtonBounce bounce = new ButtonBounce(ProfileGiftsView.this);
 
+        // ExteraOcean "Profile v2": floating bubble state
+        public float bx, by, bvx, bvy;
+        public boolean placed;
+        public float seed = (float) (Math.random() * 100f);
+        public float press;
+        public RadialGradient bubbleShader, glowShader;
+        public int rimColor;
+
         public void copy(Gift b) {
             gradient = b.gradient;
             emojiDrawable = b.emojiDrawable;
@@ -216,6 +228,61 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             animatedFloat = b.animatedFloat;
             particles = b.particles;
             position = b.position;
+            bx = b.bx; by = b.by; bvx = b.bvx; bvy = b.bvy;
+            placed = b.placed; seed = b.seed; press = b.press;
+            bubbleShader = b.bubbleShader; glowShader = b.glowShader; rimColor = b.rimColor;
+        }
+
+        private void ensureBubbleShaders() {
+            if (bubbleShader != null) return;
+            final float r = dp(BUBBLE_RADIUS_DP);
+            bubbleShader = new RadialGradient(0, 0, r,
+                    new int[]{ Theme.multAlpha(color, 0.10f), Theme.multAlpha(color, 0.28f), Theme.multAlpha(color, 0.70f) },
+                    new float[]{ 0f, 0.72f, 1f }, Shader.TileMode.CLAMP);
+            glowShader = new RadialGradient(0, 0, r * 1.35f,
+                    new int[]{ 0x00000000, 0x00000000, Theme.multAlpha(color, 0.55f), 0x00000000 },
+                    new float[]{ 0f, 0.70f, 0.75f, 1f }, Shader.TileMode.CLAMP);
+            rimColor = ColorUtils.blendARGB(color, 0xFFFFFFFF, 0.45f);
+        }
+
+        public void drawBubble(Canvas canvas, float cx, float cy, float ascale, float alpha) {
+            if (alpha <= 0.0f) return;
+            ensureBubbleShaders();
+            final float r = dp(BUBBLE_RADIUS_DP);
+            final float scale = ascale * (1f + 0.15f * press);
+            final float vr = r * scale;
+            bounds.set(cx - vr - dp(4), cy - vr - dp(4), cx + vr + dp(4), cy + vr + dp(4));
+            canvas.save();
+            canvas.translate(cx, cy);
+            canvas.scale(scale, scale);
+
+            glowPaint.setShader(glowShader);
+            glowPaint.setAlpha((int) (0xFF * alpha));
+            canvas.drawCircle(0, 0, r * 1.35f, glowPaint);
+
+            bubblePaint.setShader(bubbleShader);
+            bubblePaint.setAlpha((int) (0xFF * alpha));
+            canvas.drawCircle(0, 0, r, bubblePaint);
+
+            if (emojiDrawable != null) {
+                final int sz = dp(30);
+                emojiDrawable.setBounds(-sz / 2, -sz / 2, sz / 2, sz / 2);
+                emojiDrawable.setAlpha((int) (0xFF * alpha));
+                emojiDrawable.draw(canvas);
+            }
+
+            rimPaint.setColor(rimColor);
+            rimPaint.setAlpha((int) (0xE6 * alpha));
+            canvas.drawCircle(0, 0, r - dp(0.6f), rimPaint);
+
+            highlightPaint.setAlpha((int) (0x73 * alpha));
+            canvas.save();
+            canvas.rotate(-35f, -r * 0.42f, -r * 0.45f);
+            highlightRect.set(-r * 0.62f, -r * 0.56f, -r * 0.22f, -r * 0.34f);
+            canvas.drawOval(highlightRect, highlightPaint);
+            canvas.restore();
+
+            canvas.restore();
         }
 
         public void draw(
@@ -247,6 +314,43 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
             canvas.restore();
         }
+    }
+
+    // ExteraOcean "Profile v2": pinned gifts float around the avatar in bubbles and can be dragged
+    private static final float BUBBLE_RADIUS_DP = 23f;
+    private final Paint bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF highlightRect = new RectF();
+    {
+        rimPaint.setStyle(Paint.Style.STROKE);
+        rimPaint.setStrokeWidth(dp(1.3f));
+        highlightPaint.setColor(0xFFFFFFFF);
+    }
+
+    private long lastFrameTime;
+    private Gift draggingGift;
+    private boolean dragging;
+    private float dragX, dragY, downX, downY, lastTouchX, lastTouchY, touchVx, touchVy;
+    private long lastTouchTime;
+    private Gift popGift;
+    private long popStart, nextPopAt;
+    private static final long POP_DURATION = 2600;
+
+    private static boolean bubblesEnabled() {
+        return com.exteragram.messenger.ExteraConfig.getOceanProfileV2();
+    }
+
+    private static float popAmount(long elapsed) {
+        if (elapsed <= 0 || elapsed >= POP_DURATION) return 0f;
+        final float t = elapsed / 1000f;
+        float v;
+        if (t < 0.55f) v = t / 0.55f;
+        else if (t < 1.85f) v = 1f;
+        else v = 1f - (t - 1.85f) / 0.75f;
+        v = Utilities.clamp01(v);
+        return CubicBezierInterpolator.EASE_BOTH.getInterpolation(v);
     }
 
     private StarsController.GiftsList list;
@@ -399,6 +503,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         float expandScale = expandY / maxExpandY;
         float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
 
+        if (bubblesEnabled()) {
+            drawBubbles(canvas, ax, ay, aw, ah, acx, acy, realCX, realCY, realW, expandScale, closedAlpha);
+            canvas.restore();
+            return;
+        }
+        draggingGift = null;
+        dragging = false;
+
         for (int i = 0; i < gifts.size(); ++i) {
             final Gift gift = gifts.get(i);
             final float enter = gift.animatedFloat.set(1.0f);
@@ -467,7 +579,173 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         canvas.restore();
     }
 
+    private float anchorX, anchorY, anchorDelay;
+
+    private void computeAnchor(Gift gift, float ax, float ay, float ah, float acx, float acy, float expandScale) {
+        switch (gift.position) {
+            case 0: anchorX = acx / 2f - (dp(20) * expandScale); anchorY = acy - dp(13); anchorDelay = 1.6f; break;
+            case 1: anchorX = acx * 2f / 3f - (dp(6) * expandScale); anchorY = ay - dp(4); anchorDelay = 0; break;
+            case 2: anchorX = acx * 2f / 3f - (dp(12) * expandScale); anchorY = ay + ah - dp(16); anchorDelay = 0.9f; break;
+            case 3: anchorX = acx * 1.5f + (dp(20) * expandScale); anchorY = acy - dp(13); anchorDelay = 1.6f; break;
+            case 4: anchorX = acx * 4f / 3f + (dp(12) * expandScale); anchorY = ay - dp(4); anchorDelay = 0.9f; break;
+            default: anchorX = acx * 4f / 3f + (dp(12) * expandScale); anchorY = ay + ah - dp(16); anchorDelay = 0; break;
+        }
+    }
+
+    // ExteraOcean "Profile v2": physics + drawing of the floating gift bubbles
+    private void drawBubbles(Canvas canvas, float ax, float ay, float aw, float ah, float acx, float acy,
+                             float realCX, float realCY, float realW, float expandScale, float closedAlpha) {
+        final long now = SystemClock.uptimeMillis();
+        float dt = lastFrameTime == 0 ? 0.016f : (now - lastFrameTime) / 1000f;
+        if (dt > 0.1f || dt <= 0f) dt = 0.016f;
+        lastFrameTime = now;
+        final float t = now / 1000f;
+
+        final float r = dp(BUBBLE_RADIUS_DP);
+        final float avatarR = realW / 2f;
+        final boolean settled = collapseProgress >= 1f && expandProgress <= 0f && actionBarProgress <= 0f;
+
+        // occasionally one bubble swims onto the avatar and grows, then goes back
+        if (popGift != null && (now - popStart >= POP_DURATION || !gifts.contains(popGift) || popGift == draggingGift || !settled)) {
+            popGift = null;
+        }
+        if (nextPopAt == 0) nextPopAt = now + 4000;
+        if (popGift == null && settled && draggingGift == null && now >= nextPopAt && !gifts.isEmpty()) {
+            popGift = gifts.get((int) (Math.random() * gifts.size()));
+            popStart = now;
+            nextPopAt = now + POP_DURATION + 5000 + (long) (Math.random() * 4000);
+        }
+        final float pop = popGift != null ? popAmount(now - popStart) : 0f;
+
+        final float minY = AndroidUtilities.statusBarHeight + r * 0.6f;
+
+        // 1. targets and integration
+        for (int i = 0; i < gifts.size(); ++i) {
+            final Gift g = gifts.get(i);
+            computeAnchor(g, ax, ay, ah, acx, acy, expandScale);
+            float tx = anchorX + (float) (Math.sin(t * 0.70f + g.seed) * dp(9) + Math.sin(t * 0.31f + g.seed * 2f) * dp(5));
+            float ty = anchorY + (float) (Math.cos(t * 0.60f + g.seed * 1.3f) * dp(7) + Math.sin(t * 0.43f + g.seed * 0.7f) * dp(3));
+            if (g == popGift) {
+                tx = AndroidUtilities.lerp(tx, realCX, pop);
+                ty = AndroidUtilities.lerp(ty, realCY, pop);
+            }
+            if (!g.placed) {
+                g.bx = tx; g.by = ty; g.bvx = 0; g.bvy = 0;
+                g.placed = true;
+            }
+            g.press += ((g == draggingGift ? 1f : 0f) - g.press) * Math.min(1f, dt * 14f);
+            if (g == draggingGift && dragging) {
+                final float k = Math.min(1f, dt * 28f);
+                final float rr = r * (1f + 0.15f * g.press);
+                final float fx = Utilities.clamp(dragX, getWidth() - rr, rr);
+                final float fy = Utilities.clamp(dragY, Math.max(minY, expandY - rr), minY);
+                g.bx += (fx - g.bx) * k;
+                g.by += (fy - g.by) * k;
+                g.bvx = 0; g.bvy = 0;
+            } else {
+                g.bvx += (tx - g.bx) * 26f * dt;
+                g.bvy += (ty - g.by) * 26f * dt;
+                final float damp = (float) Math.pow(0.02, dt); // strong damping, soft wobble
+                g.bvx *= damp;
+                g.bvy *= damp;
+                g.bx += g.bvx * dt;
+                g.by += g.bvy * dt;
+            }
+        }
+
+        // 2. bubbles push each other (the dragged one pushes the rest) and stay off the avatar
+        for (int pass = 0; pass < 2; ++pass) {
+            for (int i = 0; i < gifts.size(); ++i) {
+                final Gift a = gifts.get(i);
+                final float ra = r * bubbleScale(a, pop);
+                for (int j = i + 1; j < gifts.size(); ++j) {
+                    final Gift b = gifts.get(j);
+                    final float rb = r * bubbleScale(b, pop);
+                    float dx = b.bx - a.bx, dy = b.by - a.by;
+                    float d = (float) Math.hypot(dx, dy);
+                    final float minD = ra + rb + dp(2);
+                    if (d >= minD) continue;
+                    if (d < 0.01f) { dx = 1; dy = 0; d = 1; }
+                    final float overlap = (minD - d) / d;
+                    final boolean aFixed = a == draggingGift && dragging || a == popGift;
+                    final boolean bFixed = b == draggingGift && dragging || b == popGift;
+                    if (aFixed && bFixed) continue;
+                    final float wa = aFixed ? 0f : bFixed ? 1f : 0.5f;
+                    final float wb = 1f - wa;
+                    a.bx -= dx * overlap * wa; a.by -= dy * overlap * wa;
+                    b.bx += dx * overlap * wb; b.by += dy * overlap * wb;
+                }
+            }
+            for (int i = 0; i < gifts.size(); ++i) {
+                final Gift g = gifts.get(i);
+                if (g == popGift || g == draggingGift && dragging) continue;
+                final float rg = r * bubbleScale(g, pop);
+                float dx = g.bx - realCX, dy = g.by - realCY;
+                float d = (float) Math.hypot(dx, dy);
+                final float minD = avatarR + rg * 0.85f;
+                if (d < minD) {
+                    if (d < 0.01f) { dx = 0; dy = -1; d = 1; }
+                    g.bx = realCX + dx / d * minD;
+                    g.by = realCY + dy / d * minD;
+                }
+                g.bx = Utilities.clamp(g.bx, getWidth() - rg, rg);
+                g.by = Utilities.clamp(g.by, Math.max(minY, expandY - rg), minY); // soft: the spring brings it back up from below
+            }
+        }
+
+        // 3. draw: regular bubbles first, the popped and the dragged ones on top
+        boolean visible = false;
+        for (int order = 0; order < 3; ++order) {
+            for (int i = 0; i < gifts.size(); ++i) {
+                final Gift gift = gifts.get(i);
+                final int o = gift == draggingGift ? 2 : gift == popGift ? 1 : 0;
+                if (o != order) continue;
+
+                final float enter = gift.animatedFloat.set(1.0f);
+                float scale = lerp(0.5f, 1.0f, enter) * bubbleScale(gift, pop);
+                final float alpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha;
+
+                computeAnchor(gift, ax, ay, ah, acx, acy, expandScale);
+                final float collapseProgressWithEnter = (isOpening || enter >= 1f) ? collapseProgress : Math.min(enter, collapseProgress);
+                final float delayFraction = 0.2f;
+                final float maxDelayFraction = 1.6f * delayFraction;
+                final float intervalFraction = 1f - maxDelayFraction;
+                final float delay = anchorDelay * delayFraction;
+                final float collapse = collapseProgressWithEnter >= 1f - delay ? 1f
+                        : Utilities.clamp01((collapseProgressWithEnter - maxDelayFraction + delay) / intervalFraction);
+                float gx = gift.bx, gy = gift.by;
+                if (collapse < 1f) {
+                    gx = AndroidUtilities.lerp(realCX, gx, giftCollapseXInterpolator.getInterpolation(collapse));
+                    gy = AndroidUtilities.lerp(realCY, gy, giftCollapseYInterpolator.getInterpolation(collapse));
+                    scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
+                }
+                final float breathe = 1f + 0.03f * (float) Math.sin(t * 1.3f + gift.seed);
+                gift.drawBubble(canvas, gx, gy, scale * breathe, alpha);
+                if (alpha > 0f) visible = true;
+            }
+        }
+
+        if (visible && isAttachedToWindow()) {
+            postInvalidateOnAnimation();
+        } else {
+            lastFrameTime = 0;
+        }
+    }
+
+    private float bubbleScale(Gift g, float pop) {
+        return g == popGift ? 1f + 1.4f * pop : 1f;
+    }
+
     public Gift getGiftUnder(float x, float y) {
+        if (bubblesEnabled()) {
+            // topmost first: dragged / popped bubbles are drawn last
+            if (draggingGift != null && gifts.contains(draggingGift) && draggingGift.bounds.contains(x, y)) return draggingGift;
+            if (popGift != null && gifts.contains(popGift) && popGift.bounds.contains(x, y)) return popGift;
+            for (int i = gifts.size() - 1; i >= 0; --i) {
+                if (gifts.get(i).bounds.contains(x, y)) return gifts.get(i);
+            }
+            return null;
+        }
         for (int i = 0; i < gifts.size(); ++i) {
             if (gifts.get(i).bounds.contains(x, y))
                 return gifts.get(i);
@@ -477,9 +755,62 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     private Gift pressedGift;
 
+    // ExteraOcean "Profile v2": tap opens the gift, press-and-move drags the bubble around the header
+    private boolean onBubbleTouchEvent(MotionEvent event) {
+        final float x = event.getX(), y = event.getY();
+        final int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (gifts.isEmpty() || expandProgress >= 1f || collapseProgress < 1f || actionBarProgress > 0f) return false;
+            final Gift hit = getGiftUnder(x, y);
+            if (hit == null) return false;
+            draggingGift = hit;
+            dragging = false;
+            downX = lastTouchX = dragX = x;
+            downY = lastTouchY = dragY = y;
+            touchVx = touchVy = 0;
+            lastTouchTime = SystemClock.uptimeMillis();
+            if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+            invalidate();
+            return true;
+        }
+        if (draggingGift == null) return false;
+        if (action == MotionEvent.ACTION_MOVE) {
+            if (!dragging && Math.hypot(x - downX, y - downY) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                dragging = true;
+                if (popGift == draggingGift) popGift = null;
+                try { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); } catch (Exception ignore) {}
+            }
+            final long now = SystemClock.uptimeMillis();
+            final float tdt = Math.max(1, now - lastTouchTime) / 1000f;
+            touchVx = touchVx * 0.4f + (x - lastTouchX) / tdt * 0.6f;
+            touchVy = touchVy * 0.4f + (y - lastTouchY) / tdt * 0.6f;
+            lastTouchX = x; lastTouchY = y; lastTouchTime = now;
+            dragX = x; dragY = y;
+            invalidate();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            final Gift g = draggingGift;
+            if (action == MotionEvent.ACTION_UP && !dragging) {
+                onGiftClick(g);
+            } else if (dragging) {
+                // fling: keep some of the finger speed, the spring brings it back home
+                final float max = dp(1800);
+                g.bvx = Utilities.clamp(touchVx, max, -max);
+                g.bvy = Utilities.clamp(touchVy, max, -max);
+            }
+            draggingGift = null;
+            dragging = false;
+            invalidate();
+            return true;
+        }
+        return true;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (!active) return false;
+        if (bubblesEnabled()) return onBubbleTouchEvent(event);
         final Gift hit = getGiftUnder(event.getX(), event.getY());
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
             pressedGift = hit;

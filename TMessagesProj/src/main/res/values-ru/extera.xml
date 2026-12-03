@@ -480,6 +480,8 @@
     <string name="HideShareButton">Скрыть боковую кнопку \"%1$s\"</string>
     <string name="SaveDeletedMessages">Сохранять удалённые сообщения</string>
     <string name="SaveDeletedMessagesInfo">Сообщения, которые удалил собеседник, остаются в чате — полупрозрачными и со значком корзины</string>
+    <string name="OceanProfileV2">Профиль v2</string>
+    <string name="OceanProfileV2Info">Закреплённые подарки летают в пузырях вокруг фото профиля. Нажмите на пузырь, чтобы открыть подарок, зажмите и тяните, чтобы двигать его</string>
     <string name="ReplaceEditedWithIcon">Заменять \"%1$s\" иконкой</string>
     <string name="MessageMenu">Меню сообщения</string>
     <string name="GroupMessageMenu">Группировать меню сообщения</string>

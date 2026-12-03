@@ -357,6 +357,7 @@ var hideSendAsPeer by BooleanPref(false)
 var removeMessageTail by BooleanPref(true)
 var replaceEditedWithIcon by BooleanPref(true)
 var saveDeletedMessages by BooleanPref(true) // ExteraOcean
+var oceanProfileV2 by BooleanPref(false) // ExteraOcean: gift bubbles in profile
 var showOnlineStatus by BooleanPref(false)
 var showForwardsCount by BooleanPref(false)
 var hideShareButton by BooleanPref(true)

@@ -23,6 +23,7 @@ import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActi
 import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
 import com.exteragram.messenger.preferences.components.CommunityCardCell
 import com.exteragram.messenger.preferences.components.HeaderSettingsCell
+import com.exteragram.messenger.oceanProfileV2
 import com.exteragram.messenger.useSystemIconShape
 import com.exteragram.messenger.utils.addIf
 import com.exteragram.messenger.utils.system.VibratorUtils
@@ -55,7 +56,8 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         FORUM,
         CROWDIN,
         COMMUNITY,
-        SOURCE_CODE;
+        SOURCE_CODE,
+        PROFILE_V2; // ExteraOcean
 
         val id: Int = ordinal + 1
     }
@@ -110,6 +112,10 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(uButton(PreferenceItem.CROWDIN, getString(R.string.Crowdin), R.drawable.msg_translate, "Crowdin", linkAlias = "crowdin"))
         items.add(uButton(PreferenceItem.SOURCE_CODE, getString(R.string.SourceCode), R.drawable.msg_delete, "GitHub", showDivider = false, linkAlias = "sourceCode"))
         items.add(UItem.asShadow())
+
+        // ExteraOcean: gift bubbles in profiles (off by default)
+        items.add(uCheck(PreferenceItem.PROFILE_V2, getString(R.string.OceanProfileV2), oceanProfileV2, getString(R.string.OceanProfileV2Info), linkAlias = "profileV2"))
+        items.add(UItem.asShadow())
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -134,6 +140,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
             }
             PreferenceItem.CROWDIN -> Browser.openUrl(parentActivity, "https://crowdin.com/project/exteralocales")
             PreferenceItem.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
+            PreferenceItem.PROFILE_V2 -> toggleBooleanSettingAndRefresh(item) { oceanProfileV2 = it }
         }
     }
 
