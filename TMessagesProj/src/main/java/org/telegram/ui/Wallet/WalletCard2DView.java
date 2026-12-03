@@ -44,17 +44,6 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
     private static final long PRESS_ANIMATION_DURATION = 80L;
     private static final int DEFAULT_QR_BUTTON_RIGHT_PADDING = 46;
 
-    // ExteraOcean: whose shop card skin to draw (0 = stock card)
-    private long oceanSkinUser;
-    private android.graphics.Bitmap oceanLastSkin;
-
-    void setOceanSkinUser(long userId) {
-        if (oceanSkinUser == userId) return;
-        oceanSkinUser = userId;
-        gradientSurface.invalidate();
-        cardSurface.invalidate();
-    }
-
     void setStickerStyle(float[] style) {
         gradientSurface.style = style;
         projectedCard.invalidate();
@@ -713,21 +702,8 @@ public class WalletCard2DView extends FrameLayout implements SensorEventListener
             super.onDraw(canvas);
             int save = canvas.save();
             canvas.scale(getWidth() / 336f, getHeight() / 205f);
-            final android.graphics.Bitmap skin = oceanSkinUser > 0
-                    ? com.exteragram.messenger.frames.AvatarFrames.getCardSkin(oceanSkinUser, this) : null;
-            if (skin != null && material != null) {
-                material.drawSkin(canvas, skin, com.exteragram.messenger.frames.AvatarFrames.getCardAccent(oceanSkinUser));
-                if (oceanLastSkin != skin) {
-                    oceanLastSkin = skin;
-                    cardSurface.invalidate(); // rim colours follow the skin
-                }
-            } else if (skin != null) canvas.drawBitmap(skin, null, new android.graphics.RectF(0, 0, 336, 205), null);
-            else if (material != null) material.drawSurface(canvas, style);
+            if (material != null) material.drawSurface(canvas, style);
             else canvas.drawColor(WalletGiftPalette.card2DEdgeTone(0xff088fee, style));
-            if (skin == null && oceanLastSkin != null) {
-                oceanLastSkin = null;
-                cardSurface.invalidate();
-            }
             canvas.restoreToCount(save);
         }
     }

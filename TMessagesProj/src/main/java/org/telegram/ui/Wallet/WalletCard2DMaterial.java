@@ -228,28 +228,6 @@ final class WalletCard2DMaterial {
         qrBrushMask.setLocalMatrix(matrix);
     }
 
-    // ExteraOcean: GRAM card skin bought in the shop replaces the stock blue face
-    private PorterDuffColorFilter skinReflectionFilter;
-    private int skinReflectionTint;
-
-    void drawSkin(Canvas canvas, Bitmap skin, int accent) {
-        paint.setShader(null); paint.setColorFilter(null); paint.setAlpha(255);
-        canvas.drawBitmap(skin, null, face, paint);
-        int light = accent != 0 ? accent : 0xffff8c8c;
-        rimLight = light;
-        rimDark = ColorUtils.blendARGB(light, Color.BLACK, .55f);
-        if (skinReflectionFilter == null || skinReflectionTint != light) {
-            skinReflectionTint = light;
-            skinReflectionFilter = new PorterDuffColorFilter(light, PorterDuff.Mode.SRC_IN);
-        }
-        // the same moving light sweep as the stock card, tinted to the skin
-        screenPaint.setColorFilter(skinReflectionFilter);
-        screenPaint.setShader(reflection);
-        screenPaint.setAlpha(Math.round(255 * (.72f + .28f * clamp(lz)) * .16f));
-        canvas.drawRect(face, screenPaint);
-        screenPaint.setColorFilter(null); screenPaint.setShader(null); screenPaint.setAlpha(255);
-    }
-
     void drawSurface(Canvas canvas, float[] style) {
         for (int pass = 0; pass < (style == null ? 1 : 2); pass++) {
             int d = 0xff2368d5, l = 0xff278ff7;

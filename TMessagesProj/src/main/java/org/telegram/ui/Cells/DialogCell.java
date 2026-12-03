@@ -5053,10 +5053,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     checkTtl();
                 }
                 storyParams.forceState = s;
-                if (currentDialogId > 0 && !isDialogFolder()) {
-                    // ExteraOcean: avatar frame
-                    com.exteragram.messenger.frames.AvatarFrames.draw(canvas, currentDialogId, avatarImage, this);
-                }
             }
 
             if (!insideCommunityList && (chat != null && chat.linked_community_id != 0 || user != null && user.linked_community_id != 0) && !drawCommunityAvatar && isDialogCell && !isDialogFolder()) {

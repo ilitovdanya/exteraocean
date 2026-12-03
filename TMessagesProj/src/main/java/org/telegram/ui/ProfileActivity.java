@@ -535,28 +535,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int actionBarBackgroundColor;
     private TopView topView;
     private long userId;
-    private final android.graphics.Rect oceanRectAvatar = new android.graphics.Rect(), oceanRectContainer = new android.graphics.Rect();
-
-    // ExteraOcean: draws the avatar frame around the collapsed profile avatar (hidden while the photo is expanded)
-    private void oceanDrawProfileFrame(Canvas canvas, View container) {
-        if (userId <= 0 || avatarImage == null || avatarContainer == null || oceanExpand > 0f || isPulledDown
-                || avatarContainer.getVisibility() != View.VISIBLE || avatarContainer.getAlpha() <= 0f || avatarImage.getWidth() <= 0) {
-            return;
-        }
-        // real on-screen bounds of the avatar view (all parent scales/translations applied)
-        if (!avatarImage.getGlobalVisibleRect(oceanRectAvatar) || !container.getGlobalVisibleRect(oceanRectContainer)) {
-            return;
-        }
-        if (oceanRectAvatar.width() < avatarImage.getWidth() * avatarContainer.getScaleX() * 0.9f) {
-            return; // partly clipped (scrolling away): skip rather than draw it shifted
-        }
-        float viewScale = oceanRectAvatar.width() / (float) avatarImage.getWidth();
-        // the photo itself is drawn inside the stories inset
-        float size = (avatarImage.getWidth() - 2f * avatarImage.getStoriesInset()) * viewScale;
-        float cx = oceanRectAvatar.exactCenterX() - oceanRectContainer.left;
-        float cy = oceanRectAvatar.exactCenterY() - oceanRectContainer.top;
-        com.exteragram.messenger.frames.AvatarFrames.draw(canvas, userId, cx, cy, size, avatarContainer.getAlpha(), container);
-    }
     private long chatId;
     private long topicId;
     public boolean saved;
@@ -628,7 +606,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private float onlineX;
     private float onlineY;
     private float expandProgress;
-    private float oceanExpand; // ExteraOcean: real current expand progress (0 when the header is collapsed)
     private float listViewVelocityY;
     private ValueAnimator expandAnimator;
     private float currentExpandAnimatorValue;
@@ -5567,7 +5544,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 super.dispatchDraw(canvas);
-                oceanDrawProfileFrame(canvas, this); // ExteraOcean: avatar frame
                 if (transitionTitleText != null) {
                     canvas.save();
                     canvas.translate(nameTextView.getX(), nameTextView.getY());
@@ -9252,11 +9228,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             float h = openAnimationInProgress ? initialAnimationExtraHeight : extraHeight;
-            final float oceanPrevExpand = oceanExpand;
-            oceanExpand = 0f; // ExteraOcean: expandProgress is never reset after collapsing, track it ourselves
             if (h > headerExtraHeight || isPulledDown) {
                 expandProgress = Math.max(0f, Math.min(1f, (h - headerExtraHeight) / (listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight())));
-                oceanExpand = expandProgress;
                 avatarScale = lerp(96 / 42f, 138 / 42f, Math.min(1f, expandProgress * 3f)) / 100f * 42f;
                 pullUpProgress = 0.0f;
 
@@ -9444,10 +9417,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         updateCollectibleHint();
                     }
                 }
-            }
-
-            if (oceanPrevExpand > 0f && oceanExpand == 0f && avatarContainer2 != null) {
-                avatarContainer2.invalidate(); // bring the avatar frame back after the photo collapses
             }
 
             if (openAnimationInProgress && playProfileAnimation == 2) {
