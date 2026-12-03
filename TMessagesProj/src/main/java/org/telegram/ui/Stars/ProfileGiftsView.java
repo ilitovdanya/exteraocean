@@ -7,9 +7,11 @@ import static org.telegram.ui.Stars.StarsController.findAttribute;
 
 import android.animation.TimeInterpolator;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -18,6 +20,8 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewParent;
+import android.view.ViewTreeObserver;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
@@ -135,6 +139,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         super.onAttachedToWindow();
 
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);
+        getViewTreeObserver().addOnPreDrawListener(lensPreDraw);
 
         for (Gift gift : gifts) {
             gift.emojiDrawable.addView(this);
@@ -148,6 +153,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         super.onDetachedFromWindow();
 
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftsLoaded);
+        getViewTreeObserver().removeOnPreDrawListener(lensPreDraw);
+        lensBitmap = null;
+        lensCanvas = null;
+        lensWanted = false;
 
         for (Gift gift : gifts) {
             gift.emojiDrawable.removeView(this);
@@ -219,6 +228,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public float seed = (float) (Math.random() * 100f);
         public float press;
         public float stretch = 1f, stretchV, angle;
+        public float tilt;                                  // gift leans into the drag
+        public float dX, dY, dR, dSx = 1f, dSy = 1f, dAlpha; // last drawn drop (for the lens pass)
+        public boolean dLens;
 
         public void copy(Gift b) {
             gradient = b.gradient;
@@ -229,7 +241,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             position = b.position;
             bx = b.bx; by = b.by; bvx = b.bvx; bvy = b.bvy; prevX = b.prevX; prevY = b.prevY;
             placed = b.placed; returning = b.returning; seed = b.seed; press = b.press;
-            stretch = b.stretch; stretchV = b.stretchV; angle = b.angle;
+            stretch = b.stretch; stretchV = b.stretchV; angle = b.angle; tilt = b.tilt;
         }
 
         /** Colourless glass/water drop: dark refracting edge, white rim and highlights, the gift inside. */
@@ -262,12 +274,15 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.drawCircle(0, 0, B, dropBodyPaint);
             canvas.restore();
 
-            // the gift inside, upright
+            // the gift inside, leaning into the drag
             if (emojiDrawable != null) {
                 final int half = (int) (giftSize / 2f);
+                canvas.save();
+                canvas.rotate(tilt);
                 emojiDrawable.setBounds(-half, -half, half, half);
                 emojiDrawable.setAlpha((int) (0xFF * alpha));
                 emojiDrawable.draw(canvas);
+                canvas.restore();
             }
 
             // glass on top: caustic light, rim, specular highlights
@@ -331,7 +346,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     // ExteraOcean "Profile v2": pinned gifts float around the avatar in water-drop bubbles and can be dragged
     private static final float BUBBLE_RADIUS_DP = 25f;   // idle drop radius
     private static final float GIFT_SIZE_DP = 21f;       // idle gift size inside the drop
-    private static final float PRESS_SCALE = 2.1f;       // drop grows this much while held / dragged
+    private static final float PRESS_SCALE = 2.7f;       // drop grows this much while held / dragged
     private static final float POP_SCALE = 2.5f;         // drop that swims onto the avatar
     private float dropBase;
     private final Paint dropBodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -357,6 +372,137 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         dropRimPaint.setStrokeWidth(B * 0.03f);
         dropRimPaint.setColor(0xFFFFFFFF);
         dropHighlightPaint.setColor(0xFFFFFFFF);
+    }
+
+    // ExteraOcean "Profile v2": real refraction. A small snapshot of what is under the drops is taken in
+    // onPreDraw (we draw nothing while it is taken) and drawn inside every drop through a lens mesh:
+    // magnified in the middle, squeezed towards the rim, following the drop's stretch and rotation.
+    private static final float LENS_SCALE = 0.5f;
+    private static final float LENS_K = 0.72f;   // part of the radius the drop "sees" (smaller = stronger lens)
+    private static final int MESH_W = 56;
+    private Bitmap lensBitmap;
+    private Canvas lensCanvas;
+    private float lensOffX, lensOffY;
+    private long lastLensCapture;
+    private boolean capturingLens, lensWanted, lensFast, lensBroken;
+    private final int[] lensLocSelf = new int[2], lensLocRoot = new int[2];
+    private float[] meshVerts;
+    private final Paint lensPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Path lensPath = new Path(), lensTmpPath = new Path();
+    private final Matrix lensMatrix = new Matrix();
+    private final RectF lensRect = new RectF();
+
+    private final ViewTreeObserver.OnPreDrawListener lensPreDraw = () -> {
+        if (lensWanted && !lensBroken && bubblesEnabled()) {
+            final long now = SystemClock.uptimeMillis();
+            if (now - lastLensCapture >= (lensFast ? 40 : 160)) {
+                lastLensCapture = now;
+                captureLens();
+            }
+        }
+        return true;
+    };
+
+    private View lensRoot() {
+        final ViewParent p = getParent();
+        if (!(p instanceof View)) return null;
+        final ViewParent pp = p.getParent();
+        return pp instanceof View ? (View) pp : null;
+    }
+
+    private void captureLens() {
+        final View root = lensRoot();
+        if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) return;
+        final int bw = Math.max(1, (int) (root.getWidth() * LENS_SCALE));
+        final int bh = Math.max(1, (int) (root.getHeight() * LENS_SCALE));
+        try {
+            if (lensBitmap == null || lensBitmap.getWidth() != bw || lensBitmap.getHeight() != bh) {
+                lensBitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+                lensCanvas = new Canvas(lensBitmap);
+            }
+            getLocationInWindow(lensLocSelf);
+            root.getLocationInWindow(lensLocRoot);
+            lensOffX = lensLocSelf[0] - lensLocRoot[0];
+            lensOffY = lensLocSelf[1] - lensLocRoot[1];
+            lensBitmap.eraseColor(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
+            lensCanvas.save();
+            lensCanvas.scale(LENS_SCALE, LENS_SCALE);
+            capturingLens = true;
+            try {
+                root.draw(lensCanvas);
+            } finally {
+                capturingLens = false;
+                lensCanvas.restore();
+            }
+        } catch (Throwable e) {
+            // e.g. hardware bitmaps can't be drawn in software: keep the drops without refraction
+            lensBroken = true;
+            lensBitmap = null;
+            lensCanvas = null;
+        }
+    }
+
+    private void drawLens(Canvas canvas) {
+        if (lensBitmap == null || lensBroken) return;
+        lensPath.rewind();
+        boolean any = false;
+        for (int i = 0; i < gifts.size(); ++i) {
+            final Gift g = gifts.get(i);
+            if (!g.dLens) continue;
+            any = true;
+            lensRect.set(-g.dR * g.dSx, -g.dR * g.dSy, g.dR * g.dSx, g.dR * g.dSy);
+            lensTmpPath.rewind();
+            lensTmpPath.addOval(lensRect, Path.Direction.CW);
+            lensMatrix.setRotate(g.angle);
+            lensMatrix.postTranslate(g.dX, g.dY);
+            lensTmpPath.transform(lensMatrix);
+            lensPath.addPath(lensTmpPath);
+        }
+        if (!any) return;
+
+        final int bw = lensBitmap.getWidth(), bh = lensBitmap.getHeight();
+        final int mh = Math.max(8, Math.round(MESH_W * (float) bh / bw));
+        final int n = (MESH_W + 1) * (mh + 1) * 2;
+        if (meshVerts == null || meshVerts.length != n) meshVerts = new float[n];
+        int k = 0;
+        for (int yi = 0; yi <= mh; ++yi) {
+            final float py = (yi * (float) bh / mh) / LENS_SCALE - lensOffY;
+            for (int xi = 0; xi <= MESH_W; ++xi) {
+                final float px = (xi * (float) bw / MESH_W) / LENS_SCALE - lensOffX;
+                float dx = px, dy = py;
+                for (int i = 0; i < gifts.size(); ++i) {
+                    final Gift g = gifts.get(i);
+                    if (!g.dLens) continue;
+                    final float R = g.dR;
+                    final float reach = R * Math.max(g.dSx, g.dSy) * 1.3f;
+                    final float qx = px - g.dX, qy = py - g.dY;
+                    if (Math.abs(qx) > reach || Math.abs(qy) > reach) continue;
+                    final double a = Math.toRadians(g.angle);
+                    final float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+                    float lx = (qx * ca + qy * sa) / g.dSx;
+                    float ly = (-qx * sa + qy * ca) / g.dSy;
+                    final float rs = (float) Math.hypot(lx, ly);
+                    final float Rs = R * LENS_K;
+                    if (rs >= Rs * 1.6f) continue;
+                    if (rs < 0.001f) { dx = g.dX; dy = g.dY; break; }
+                    final float rd = rs <= Rs
+                            ? R * (float) Math.pow(rs / Rs, 0.8)
+                            : AndroidUtilities.lerp(R, rs, (rs - Rs) / (0.6f * Rs));
+                    final float f = rd / rs;
+                    lx *= f * g.dSx;
+                    ly *= f * g.dSy;
+                    dx = g.dX + lx * ca - ly * sa;
+                    dy = g.dY + lx * sa + ly * ca;
+                    break;
+                }
+                meshVerts[k++] = dx;
+                meshVerts[k++] = dy;
+            }
+        }
+        canvas.save();
+        canvas.clipPath(lensPath);
+        canvas.drawBitmapMesh(lensBitmap, MESH_W, mh, meshVerts, 0, null, 0, lensPaint);
+        canvas.restore();
     }
 
     private long lastFrameTime;
@@ -507,6 +653,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (capturingLens) return; // the refraction snapshot must not contain the drops themselves
+        lensWanted = false;
+        lensFast = false;
         if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) return;
 
         final float realX = avatarContainer.getX();
@@ -746,46 +895,72 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             g.stretchV += acc * dt;
             g.stretch += g.stretchV * dt;
             g.stretch = Utilities.clamp(g.stretch, 1.5f, 0.75f);
+            // the gift leans into horizontal motion while the drop is held, straightens up after
+            final float tiltTarget = g.press > 0.05f ? Utilities.clamp(vx / dp(40), 22f, -22f) : 0f;
+            g.tilt += (tiltTarget - g.tilt) * Math.min(1f, dt * 10f);
         }
 
-        // 4. draw: drops at home are clipped to the header; held, popped and returning ones fly over everything
+        // 4. layout of every drop for this frame
         boolean visible = false;
+        boolean fast = draggingGift != null || popGift != null;
+        for (int i = 0; i < gifts.size(); ++i) {
+            final Gift gift = gifts.get(i);
+            final float enter = gift.animatedFloat.set(1.0f);
+            float scale = lerp(0.5f, 1.0f, enter);
+            final float alpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha;
+
+            computeAnchor(gift, ax, ay, ah, acx, acy, expandScale);
+            final float collapseProgressWithEnter = (isOpening || enter >= 1f) ? collapseProgress : Math.min(enter, collapseProgress);
+            final float delayFraction = 0.2f;
+            final float maxDelayFraction = 1.6f * delayFraction;
+            final float intervalFraction = 1f - maxDelayFraction;
+            final float delay = anchorDelay * delayFraction;
+            final float collapse = collapseProgressWithEnter >= 1f - delay ? 1f
+                    : Utilities.clamp01((collapseProgressWithEnter - maxDelayFraction + delay) / intervalFraction);
+            float gx = gift.bx, gy = gift.by;
+            if (collapse < 1f) {
+                gx = AndroidUtilities.lerp(realCX, gx, giftCollapseXInterpolator.getInterpolation(collapse));
+                gy = AndroidUtilities.lerp(realCY, gy, giftCollapseYInterpolator.getInterpolation(collapse));
+                scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
+            }
+            final float wobble = 1f + 0.05f * (float) Math.sin(t * 2.2f + gift.seed);
+            gift.dX = gx;
+            gift.dY = gy;
+            gift.dR = dropRadius(gift, r, pop) * scale;
+            gift.dSx = gift.stretch * wobble;
+            gift.dSy = 1f / (gift.stretch * wobble);
+            gift.dAlpha = alpha;
+            gift.dLens = alpha >= 0.99f && collapse >= 1f && enter >= 1f;
+            if (alpha > 0f) visible = true;
+            if (gift.returning) fast = true;
+        }
+
+        // 5. refraction under all drops (not clipped: held drops travel over the whole screen)
+        canvas.restore();
+        canvas.save();
+        drawLens(canvas);
+
+        // 6. drops: at home clipped to the header; held, popped and returning ones over everything
         for (int order = 0; order < 4; ++order) {
-            if (order == 1) {
-                canvas.restore();
+            if (order == 0) {
                 canvas.save();
+                canvas.clipRect(0, 0, getWidth(), expandY);
+            } else if (order == 1) {
+                canvas.restore();
             }
             for (int i = 0; i < gifts.size(); ++i) {
                 final Gift gift = gifts.get(i);
                 final int o = gift == draggingGift ? 3 : gift == popGift ? 2 : gift.returning ? 1 : 0;
                 if (o != order) continue;
-
-                final float enter = gift.animatedFloat.set(1.0f);
-                float scale = lerp(0.5f, 1.0f, enter);
-                final float alpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha;
-
-                computeAnchor(gift, ax, ay, ah, acx, acy, expandScale);
-                final float collapseProgressWithEnter = (isOpening || enter >= 1f) ? collapseProgress : Math.min(enter, collapseProgress);
-                final float delayFraction = 0.2f;
-                final float maxDelayFraction = 1.6f * delayFraction;
-                final float intervalFraction = 1f - maxDelayFraction;
-                final float delay = anchorDelay * delayFraction;
-                final float collapse = collapseProgressWithEnter >= 1f - delay ? 1f
-                        : Utilities.clamp01((collapseProgressWithEnter - maxDelayFraction + delay) / intervalFraction);
-                float gx = gift.bx, gy = gift.by;
-                if (collapse < 1f) {
-                    gx = AndroidUtilities.lerp(realCX, gx, giftCollapseXInterpolator.getInterpolation(collapse));
-                    gy = AndroidUtilities.lerp(realCY, gy, giftCollapseYInterpolator.getInterpolation(collapse));
-                    scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
-                }
-                final float grow = growOf(gift, pop);           // 0..1: how "big" the drop is now
-                final float radius = dropRadius(gift, r, pop) * scale;
-                final float giftSize = dp(GIFT_SIZE_DP) * scale * (radius / (r * scale)) * lerp(1f, 1.3f, grow);
-                final float wobble = 1f + 0.05f * (float) Math.sin(t * 2.2f + gift.seed);
-                gift.drawBubble(canvas, gx, gy, radius, giftSize, wobble, alpha);
-                if (alpha > 0f) visible = true;
+                final float grow = growOf(gift, pop);
+                final float giftSize = dp(GIFT_SIZE_DP) * (gift.dR / r) * lerp(1f, 1.3f, grow);
+                final float wobble = gift.dSx / Math.max(0.01f, gift.stretch);
+                gift.drawBubble(canvas, gift.dX, gift.dY, gift.dR, giftSize, wobble, gift.dAlpha);
             }
         }
+
+        lensWanted = visible && !lensBroken;
+        lensFast = fast;
 
         if (visible && isAttachedToWindow()) {
             postInvalidateOnAnimation();
