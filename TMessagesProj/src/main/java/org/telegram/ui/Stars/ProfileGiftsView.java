@@ -359,9 +359,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             // the gift
             if (emojiDrawable != null) {
                 final int half = (int) (giftSize / 2f);
+                canvas.save();
+                smokeClip.rewind(); // the gift never sticks out of its bubble
+                smokeClip.addCircle(0, 0, B * Math.min(sx, sy) * 0.98f, Path.Direction.CW);
+                canvas.clipPath(smokeClip);
                 emojiDrawable.setBounds(-half, -half, half, half);
                 emojiDrawable.setAlpha((int) (0xFF * alpha));
                 emojiDrawable.draw(canvas);
+                canvas.restore();
             }
 
             canvas.save();
@@ -417,8 +422,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     // ExteraOcean "Profile v2": pinned gifts float around the avatar in water-drop bubbles and can be dragged
     private static final float BUBBLE_RADIUS_DP = 25f;   // idle drop radius
-    private static final float GIFT_SIZE_DP = 32f;       // idle gift size inside the drop
-    private static final float PRESS_SCALE = 2.7f;       // drop grows this much while held / dragged
+    private static final float GIFT_SIZE_DP = 30f;       // idle gift size inside the drop
+    private static final float PRESS_SCALE = 1.7f;       // drop grows this much while held / dragged
     private static final float POP_SCALE = 2.5f;         // drop that swims onto the avatar
     private float dropBase;
     private final Paint dropBodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -647,7 +652,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private void drawDrop(Canvas canvas, Gift gift) {
         final float r = dp(BUBBLE_RADIUS_DP);
         final float grow = growOf(gift, lastPop);
-        final float giftSize = dp(GIFT_SIZE_DP) * (gift.dR / r) * lerp(1f, 1.3f, grow);
+        final float giftSize = dp(GIFT_SIZE_DP) * (gift.dR / r); // same share of the bubble at any size
         final float wobble = gift.dSx / Math.max(0.01f, gift.stretch);
         gift.drawBubble(canvas, gift.dX, gift.dY, gift.dR, giftSize, wobble, gift.dAlpha, lerp(SMOKE_IDLE, 1f, grow));
     }
