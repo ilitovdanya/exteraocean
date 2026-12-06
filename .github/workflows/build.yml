@@ -90,6 +90,7 @@ jobs:
       - name: Build ${{ env.VARIANT }}
         env:
           BUILD_PYTHON: ${{ steps.py.outputs.python-path }}
+          GH_TOKEN: ${{ github.token }}   # plugin analyzer download: avoid anonymous rate limit
         run: |
           ./gradlew --no-daemon --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -XX:+UseParallelGC" \
