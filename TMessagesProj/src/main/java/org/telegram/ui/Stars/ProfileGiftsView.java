@@ -444,6 +444,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private static final float BACK_SCALE = 0.74f;     // a bubble behind the avatar
     private static final float BACK_ALPHA = 0.5f;
     private float ring;
+    private boolean ringLaidOut;
+    private float ringClipBottom;
     private static final float SMOKE_IDLE = 0.45f;     // smoke at rest; held / popped drops fill up to 1
 
     private void ensureDropShaders() {
@@ -618,10 +620,16 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         canvas.save();
         canvas.translate(getX() - topLayer.getX(), getY() - topLayer.getY());
         drawLens(canvas, true);
-        // ring bubbles in front of the avatar, farthest first
-        for (int i = 0; i < gifts.size(); ++i) {
-            final Gift gift = gifts.get(i);
-            if (!isTopDrop(gift) && gift.depth >= 0f) drawDrop(canvas, gift);
+        // ring bubbles in front of the avatar: clipped to the header like the ones behind it,
+        // and gone as soon as the header is scrolled away
+        if (ringLaidOut) {
+            canvas.save();
+            canvas.clipRect(0, 0, getWidth(), ringClipBottom);
+            for (int i = 0; i < gifts.size(); ++i) {
+                final Gift gift = gifts.get(i);
+                if (!isTopDrop(gift) && gift.depth >= 0f) drawDrop(canvas, gift);
+            }
+            canvas.restore();
         }
         for (int order = 1; order < 4; ++order) {
             for (int i = 0; i < gifts.size(); ++i) {
@@ -797,7 +805,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         if (capturingLens) return; // the refraction snapshot must not contain the drops themselves
         lensWanted = false;
         lensFast = false;
-        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) return;
+        // ring bubbles in front of the avatar live in the top layer: show them only while this frame laid them out
+        final boolean hadRing = ringLaidOut;
+        ringLaidOut = false;
+        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) {
+            if (hadRing) topLayer.invalidate();
+            return;
+        }
 
         final float realX = avatarContainer.getX();
         final float realY = avatarContainer.getY();
@@ -824,6 +838,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
 
         if (bubblesEnabled()) {
+            ringClipBottom = expandY;
+            ringLaidOut = true;
             drawBubbles(canvas, ax, ay, aw, ah, acx, acy, realCX, realCY, realW, expandScale, closedAlpha);
             canvas.restore();
             return;
