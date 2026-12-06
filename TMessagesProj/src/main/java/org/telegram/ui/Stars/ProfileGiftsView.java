@@ -9,9 +9,12 @@ import android.animation.TimeInterpolator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -245,8 +248,79 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             stretch = b.stretch; stretchV = b.stretchV; angle = b.angle; tilt = b.tilt;
         }
 
+        private int smokeColor;
+        private Paint smokePuffPaint;
+
+        private int withAlpha(float a) {
+            return ((int) (Utilities.clamp(a, 1f, 0f) * 0xFF) << 24) | (smokeColor & 0xFFFFFF);
+        }
+
+        /** Coloured smoke inside the drop (same look as ExteraOcean Desktop). Drawn in drop space, radius B. */
+        private void drawSmoke(Canvas canvas, float B, float amount, float alpha) {
+            if (amount <= 0.01f || alpha <= 0f) return;
+            if (smokePuffPaint == null) {
+                final float[] hsv = new float[3];
+                Color.colorToHSV(color, hsv);
+                hsv[1] = Math.min(1f, hsv[1] * 1.1f);
+                hsv[2] = Math.max(hsv[2], 170f / 255f);
+                smokeColor = Color.HSVToColor(hsv);
+                smokePuffPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                smokePuffPaint.setShader(new RadialGradient(0, 0, 100f,
+                        new int[]{ withAlpha(1f), withAlpha(0.6f), withAlpha(0f) },
+                        new float[]{ 0f, 0.5f, 1f }, Shader.TileMode.CLAMP));
+            }
+            canvas.saveLayerAlpha(-B, -B, B, B, (int) (0xFF * alpha * Math.min(1f, amount * 1.1f)));
+            smokeClip.rewind();
+            smokeClip.addCircle(0, 0, B, Path.Direction.CW);
+            canvas.clipPath(smokeClip);
+
+            // an uneven band of smoke all along the edge...
+            final float lo = Math.min(0.9f - 0.3f * amount, 0.89f);
+            smokeBandPaint.setShader(new RadialGradient(0, 0, B,
+                    new int[]{ withAlpha(0f), withAlpha(0f), withAlpha(0.35f * amount), withAlpha(0.2f * amount) },
+                    new float[]{ 0f, lo, 0.93f, 1f }, Shader.TileMode.CLAMP));
+            canvas.drawCircle(0, 0, B, smokeBandPaint);
+
+            // ...and soft puffs drifting slowly around it
+            final float t = (SystemClock.uptimeMillis() % 3_600_000L) / 1000f;
+            long state = ((long) (seed * 1000f) * 9301L + 49297L) & 0xFFFFFFFFL;
+            final float[] rnd = new float[8];
+            for (int k = 0; k < 12; ++k) {
+                for (int j = 0; j < rnd.length; ++j) {
+                    state = (state * 1664525L + 1013904223L) & 0xFFFFFFFFL;
+                    rnd[j] = (state >> 8) / (float) (1 << 24);
+                }
+                final float a0 = (float) ((k + (rnd[0] - 0.5f) * 0.9f) / 12f * 2 * Math.PI);
+                final float speed = (rnd[1] - 0.5f) * 0.3f;
+                final float phase = rnd[2] * 6f;
+                final float puffSize = (0.14f + rnd[3] * 0.18f) * (0.8f + 0.7f * amount);
+                final float a = 0.55f + rnd[4] * 0.4f;
+                final float sx = 1.4f + rnd[5] * 0.9f;
+                final float sy = 0.6f + rnd[6] * 0.4f;
+                final float tiltR = (rnd[7] - 0.5f) * 0.7f;
+
+                final float ang = (float) (a0 + t * speed + Math.sin(t * 0.5f + phase) * 0.3f);
+                final float dist = B * (float) (0.92f - 0.1f * amount + 0.08f * Math.sin(t * 0.7f + phase * 1.7f));
+                final float puff = B * puffSize * (float) (0.85f + 0.2f * Math.sin(t * 0.9f + phase)) * 1.6f;
+                canvas.save();
+                canvas.translate((float) Math.cos(ang) * dist, (float) Math.sin(ang) * dist);
+                canvas.rotate((float) Math.toDegrees(ang + Math.PI / 2 + tiltR));
+                canvas.scale(sx * puff / 100f, sy * puff / 100f);
+                smokePuffPaint.setAlpha((int) (0xFF * a));
+                canvas.drawCircle(0, 0, 100f, smokePuffPaint);
+                canvas.restore();
+            }
+
+            // keep the middle clear: the gift must stay visible
+            smokeMaskPaint.setShader(new RadialGradient(0, 0, B,
+                    new int[]{ 0xFF000000, 0xFF000000, 0x66000000, 0x00000000 },
+                    new float[]{ 0f, 0.62f - 0.3f * amount, 0.86f - 0.12f * amount, 1f }, Shader.TileMode.CLAMP));
+            canvas.drawCircle(0, 0, B, smokeMaskPaint);
+            canvas.restore();
+        }
+
         /** Colourless glass/water drop: dark refracting edge, white rim and highlights, the gift inside. */
-        public void drawBubble(Canvas canvas, float cx, float cy, float radius, float giftSize, float wobble, float alpha) {
+        public void drawBubble(Canvas canvas, float cx, float cy, float radius, float giftSize, float wobble, float alpha, float smoke) {
             if (alpha <= 0.0f || radius <= 0f) return;
             ensureDropShaders();
             final float B = dropBase;
@@ -273,6 +347,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.scale(k * sx, k * sy);
             dropBodyPaint.setAlpha((int) (0xFF * alpha));
             canvas.drawCircle(0, 0, B, dropBodyPaint);
+            // smoke in the gift's backdrop colour along the inner edge: a little at rest, a lot when held
+            drawSmoke(canvas, B, smoke, alpha);
             canvas.restore();
 
             // the gift inside, leaning into the drag
@@ -365,6 +441,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final Paint dropRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dropHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF highlightRect = new RectF();
+    private final Path smokeClip = new Path();
+    private final Paint smokeBandPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint smokeMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    {
+        smokeMaskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+    }
+    private static final float SMOKE_IDLE = 0.45f;     // smoke at rest; held / popped drops fill up to 1
 
     private void ensureDropShaders() {
         if (dropBase > 0) return;
@@ -556,7 +639,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float grow = growOf(gift, lastPop);
         final float giftSize = dp(GIFT_SIZE_DP) * (gift.dR / r) * lerp(1f, 1.3f, grow);
         final float wobble = gift.dSx / Math.max(0.01f, gift.stretch);
-        gift.drawBubble(canvas, gift.dX, gift.dY, gift.dR, giftSize, wobble, gift.dAlpha);
+        gift.drawBubble(canvas, gift.dX, gift.dY, gift.dR, giftSize, wobble, gift.dAlpha, lerp(SMOKE_IDLE, 1f, grow));
     }
 
     private long lastFrameTime;
