@@ -423,7 +423,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     // ExteraOcean "Profile v2": pinned gifts float around the avatar in water-drop bubbles and can be dragged
     private static final float BUBBLE_RADIUS_DP = 25f;   // idle drop radius
     private static final float GIFT_SIZE_DP = 30f;       // idle gift size inside the drop
-    private static final float PRESS_SCALE = 1.7f;       // drop grows this much while held / dragged
+    private static final float PRESS_SCALE = 2.4f;       // drop grows this much while held / dragged
     private static final float POP_SCALE = 2.5f;         // drop that swims onto the avatar
     private float dropBase;
     private final Paint dropBodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
