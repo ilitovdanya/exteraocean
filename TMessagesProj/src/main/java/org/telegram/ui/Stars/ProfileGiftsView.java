@@ -235,6 +235,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public float tilt;                                  // gift leans into the drag
         public float dX, dY, dR, dSx = 1f, dSy = 1f, dAlpha; // last drawn drop (for the lens pass)
         public boolean dLens;
+        public float depth = 1f;                            // ring depth: -1 behind the avatar .. 1 in front
 
         public void copy(Gift b) {
             gradient = b.gradient;
@@ -258,7 +259,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         /** Coloured smoke inside the drop (same look as ExteraOcean Desktop). Drawn in drop space, radius B. */
         private void drawSmoke(Canvas canvas, float B, float amount, float alpha) {
             if (amount <= 0.01f || alpha <= 0f) return;
-            if (smokePuffPaint == null) {
+            if (smokePuffPaint == null) initSmoke();
+            canvas.saveLayerAlpha(-B, -B, B, B, (int) (0xFF * alpha * Math.min(1f, amount * 1.1f)));
+            drawSmokeBody(canvas, B, amount);
+            canvas.restore();
+        }
+
+        private void initSmoke() {
+            {
                 final float[] hsv = new float[3];
                 Color.colorToHSV(color, hsv);
                 hsv[1] = Math.min(1f, hsv[1] * 1.1f);
@@ -269,7 +277,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                         new int[]{ withAlpha(1f), withAlpha(0.6f), withAlpha(0f) },
                         new float[]{ 0f, 0.5f, 1f }, Shader.TileMode.CLAMP));
             }
-            canvas.saveLayerAlpha(-B, -B, B, B, (int) (0xFF * alpha * Math.min(1f, amount * 1.1f)));
+        }
+
+        private void drawSmokeBody(Canvas canvas, float B, float amount) {
             smokeClip.rewind();
             smokeClip.addCircle(0, 0, B, Path.Direction.CW);
             canvas.clipPath(smokeClip);
@@ -316,83 +326,59 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                     new int[]{ 0xFF000000, 0xFF000000, 0x66000000, 0x00000000 },
                     new float[]{ 0f, 0.62f - 0.3f * amount, 0.86f - 0.12f * amount, 1f }, Shader.TileMode.CLAMP));
             canvas.drawCircle(0, 0, B, smokeMaskPaint);
-            canvas.restore();
         }
 
-        /** Colourless glass/water drop: dark refracting edge, white rim and highlights, the gift inside. */
+        /** Plain round bubble like ExteraOcean Desktop: clear, tinted with the backdrop colour, smoke inside, thin coloured rim. */
         public void drawBubble(Canvas canvas, float cx, float cy, float radius, float giftSize, float wobble, float alpha, float smoke) {
             if (alpha <= 0.0f || radius <= 0f) return;
-            ensureDropShaders();
-            final float B = dropBase;
-            final float k = radius / B;
-            final float sx = stretch * wobble, sy = 1f / (stretch * wobble);
+            final float B = radius;
+            // jelly as on desktop: a little longer along the motion, a little thinner across
+            final float sx = stretch, sy = 1f - 0.6f * (stretch - 1f);
             final float hit = radius * Math.max(sx, sy);
             bounds.set(cx - hit - dp(4), cy - hit - dp(4), cx + hit + dp(4), cy + hit + dp(4));
+            if (smokePuffPaint == null) initSmoke();
+            final int c = smokeColor;
 
             canvas.save();
             canvas.translate(cx, cy);
-
-            // soft shadow under the drop
-            canvas.save();
-            canvas.translate(radius * 0.06f, radius * 0.16f);
-            canvas.rotate(angle);
-            canvas.scale(k * sx, k * sy);
-            dropShadowPaint.setAlpha((int) (0xFF * alpha));
-            canvas.drawCircle(0, 0, B * 1.08f, dropShadowPaint);
-            canvas.restore();
-
-            // body (mostly clear, darker towards the edge)
             canvas.save();
             canvas.rotate(angle);
-            canvas.scale(k * sx, k * sy);
-            dropBodyPaint.setAlpha((int) (0xFF * alpha));
-            canvas.drawCircle(0, 0, B, dropBodyPaint);
-            // smoke in the gift's backdrop colour along the inner edge: a little at rest, a lot when held
+            canvas.scale(sx, sy);
+
+            // clear glass, barely tinted
+            bubbleFillPaint.setShader(new RadialGradient(0, 0, B,
+                    new int[]{ withAlpha(0.10f), withAlpha(0.06f), withAlpha(0f) },
+                    new float[]{ 0f, 0.6f, 1f }, Shader.TileMode.CLAMP));
+            bubbleFillPaint.setAlpha((int) (0xFF * alpha));
+            canvas.drawCircle(0, 0, B, bubbleFillPaint);
+
+            // coloured smoke inside the edge: a little at rest, a lot when held
             drawSmoke(canvas, B, smoke, alpha);
             canvas.restore();
 
-            // the gift inside, leaning into the drag
+            // the gift
             if (emojiDrawable != null) {
                 final int half = (int) (giftSize / 2f);
-                canvas.save();
-                canvas.rotate(tilt);
-                final ImageReceiver ir = emojiDrawable.getImageReceiver();
-                if (ir != null) { // gifts in drops are still pictures
-                    ir.setAllowStartAnimation(false);
-                    if (ir.getLottieAnimation() != null) {
-                        ir.getLottieAnimation().stop();
-                    } else {
-                        ir.stopAnimation();
-                    }
-                }
                 emojiDrawable.setBounds(-half, -half, half, half);
                 emojiDrawable.setAlpha((int) (0xFF * alpha));
                 emojiDrawable.draw(canvas);
-                canvas.restore();
             }
 
-            // glass on top: caustic light, rim, specular highlights
             canvas.save();
             canvas.rotate(angle);
-            canvas.scale(k * sx, k * sy);
-            dropCausticPaint.setAlpha((int) (0xFF * alpha));
-            canvas.drawCircle(0, 0, B, dropCausticPaint);
-            dropRimPaint.setAlpha((int) (0x70 * alpha));
-            canvas.drawCircle(0, 0, B - dropRimPaint.getStrokeWidth() / 2f, dropRimPaint);
-            canvas.restore();
-
-            canvas.save();
-            canvas.scale(k * sx, k * sy);
-            dropHighlightPaint.setAlpha((int) (0xC8 * alpha));
-            canvas.save();
-            canvas.rotate(-38f, -B * 0.46f, -B * 0.52f);
-            highlightRect.set(-B * 0.66f, -B * 0.62f, -B * 0.26f, -B * 0.42f);
-            canvas.drawOval(highlightRect, dropHighlightPaint);
-            canvas.restore();
-            dropHighlightPaint.setAlpha((int) (0x90 * alpha));
-            canvas.drawCircle(-B * 0.18f, -B * 0.66f, B * 0.05f, dropHighlightPaint);
-            dropHighlightPaint.setAlpha((int) (0x50 * alpha));
-            canvas.drawCircle(B * 0.52f, B * 0.50f, B * 0.07f, dropHighlightPaint);
+            canvas.scale(sx, sy);
+            // soft glow along the inner edge, in the backdrop colour
+            bubbleFillPaint.setShader(new RadialGradient(0, 0, B,
+                    new int[]{ withAlpha(0f), withAlpha(0f), withAlpha(0.28f * (1f - 0.7f * smoke)), withAlpha(0.62f * (1f - 0.5f * smoke)), withAlpha(0.75f) },
+                    new float[]{ 0f, 0.62f, 0.86f, 0.97f, 1f }, Shader.TileMode.CLAMP));
+            bubbleFillPaint.setAlpha((int) (0xFF * alpha));
+            canvas.drawCircle(0, 0, B, bubbleFillPaint);
+            // thin rim in the colour
+            final float w = Math.max(dpf2(1f), B / 24f);
+            bubbleRimPaint.setStrokeWidth(w);
+            bubbleRimPaint.setColor(c);
+            bubbleRimPaint.setAlpha((int) (0xFF * 0.85f * alpha));
+            canvas.drawCircle(0, 0, B - w / 2f, bubbleRimPaint);
             canvas.restore();
 
             canvas.restore();
@@ -431,7 +417,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     // ExteraOcean "Profile v2": pinned gifts float around the avatar in water-drop bubbles and can be dragged
     private static final float BUBBLE_RADIUS_DP = 25f;   // idle drop radius
-    private static final float GIFT_SIZE_DP = 21f;       // idle gift size inside the drop
+    private static final float GIFT_SIZE_DP = 32f;       // idle gift size inside the drop
     private static final float PRESS_SCALE = 2.7f;       // drop grows this much while held / dragged
     private static final float POP_SCALE = 2.5f;         // drop that swims onto the avatar
     private float dropBase;
@@ -442,11 +428,22 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final Paint dropHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF highlightRect = new RectF();
     private final Path smokeClip = new Path();
+    private final Paint bubbleFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bubbleRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    {
+        bubbleRimPaint.setStyle(Paint.Style.STROKE);
+    }
     private final Paint smokeBandPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint smokeMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     {
         smokeMaskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
     }
+    private static final float RING_PERIOD = 14f;      // s for one turn around the avatar (as on desktop)
+    private static final float RING_X = 3.0f;          // ring half-width, in avatar radii
+    private static final float RING_Y = 0.95f;         // ring half-height, in avatar radii
+    private static final float BACK_SCALE = 0.74f;     // a bubble behind the avatar
+    private static final float BACK_ALPHA = 0.5f;
+    private float ring;
     private static final float SMOKE_IDLE = 0.45f;     // smoke at rest; held / popped drops fill up to 1
 
     private void ensureDropShaders() {
@@ -477,7 +474,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private Canvas lensCanvas;
     private float lensOffX, lensOffY;
     private long lastLensCapture;
-    private boolean capturingLens, lensWanted, lensFast, lensBroken;
+    private boolean capturingLens, lensWanted, lensFast, lensBroken = true; // refraction off: plain bubbles like desktop
     private final int[] lensLocSelf = new int[2], lensLocRoot = new int[2];
     private float[] meshVerts;
     private final Paint lensPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -621,6 +618,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         canvas.save();
         canvas.translate(getX() - topLayer.getX(), getY() - topLayer.getY());
         drawLens(canvas, true);
+        // ring bubbles in front of the avatar, farthest first
+        for (int i = 0; i < gifts.size(); ++i) {
+            final Gift gift = gifts.get(i);
+            if (!isTopDrop(gift) && gift.depth >= 0f) drawDrop(canvas, gift);
+        }
         for (int order = 1; order < 4; ++order) {
             for (int i = 0; i < gifts.size(); ++i) {
                 final Gift gift = gifts.get(i);
@@ -735,8 +737,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 g.gradient = new RadialGradient(0, 0, dp(22.5f), new int[]{g.color, Theme.multAlpha(g.color, 0.0f)}, new float[]{0, 1}, Shader.TileMode.CLAMP);
                 g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 g.gradientPaint.setShader(g.gradient);
-                // ExteraOcean "Profile v2": big static gifts (drops magnify them up to ~75dp)
-                final int cacheType = bubblesEnabled() ? AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_LARGE_140 : AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
+                // ExteraOcean "Profile v2": 100dp gifts (a held bubble shows them up to ~90dp), loaded and animated as usual
+                final int cacheType = bubblesEnabled() ? AnimatedEmojiDrawable.CACHE_TYPE_AVATAR_CONSTRUCTOR_PREVIEW : AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
                 if (g.document != null) {
                     g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, cacheType, g.document);
                 } else {
@@ -928,7 +930,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             popGift = null;
         }
         if (nextPopAt == 0) nextPopAt = now + 4000;
-        if (popGift == null && settled && draggingGift == null && now >= nextPopAt && !gifts.isEmpty()) {
+        if (false && popGift == null && settled && draggingGift == null && now >= nextPopAt && !gifts.isEmpty()) {
             popGift = gifts.get((int) (Math.random() * gifts.size()));
             popStart = now;
             nextPopAt = now + POP_DURATION + 5000 + (long) (Math.random() * 4000);
@@ -938,12 +940,19 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float minY = AndroidUtilities.statusBarHeight + r * 0.5f;
         final float maxDragY = Math.max(minY, getHeight() - r);
 
-        // 1. targets and integration
+        // 1. targets and integration: bubbles go round the avatar on a flat ring, like on desktop
+        ring = (float) ((ring + 2 * Math.PI / RING_PERIOD * dt) % (2 * Math.PI));
+        final float ringRx = Math.max(Math.min(avatarR * RING_X, getWidth() / 2f - r * 1.25f), avatarR + r);
+        final float ringRy = avatarR * RING_Y;
+        final int ringCount = Math.max(1, gifts.size());
         for (int i = 0; i < gifts.size(); ++i) {
             final Gift g = gifts.get(i);
             computeAnchor(g, ax, ay, ah, acx, acy, expandScale);
-            float tx = anchorX + (float) (Math.sin(t * 0.55f + g.seed) * dp(14) + Math.sin(t * 0.27f + g.seed * 2f) * dp(7));
-            float ty = anchorY + (float) (Math.cos(t * 0.48f + g.seed * 1.3f) * dp(10) + Math.sin(t * 0.37f + g.seed * 0.7f) * dp(4));
+            final double slot = ring + i * 2 * Math.PI / ringCount;
+            float tx = realCX + ringRx * (float) Math.cos(slot);
+            float ty = realCY + ringRy * (float) Math.sin(slot);
+            final boolean home = g != draggingGift && g != popGift && !g.returning;
+            g.depth = home ? (float) Math.sin(slot) : 1f;
             if (g == popGift) {
                 tx = AndroidUtilities.lerp(tx, realCX, pop);
                 ty = AndroidUtilities.lerp(ty, realCY + avatarR * 0.25f, pop);
@@ -963,6 +972,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 g.by += (fy - g.by) * kf;
                 g.bvx = 0; g.bvy = 0;
                 g.returning = true;
+            } else if (home && g.placed) {
+                g.bx = tx; g.by = ty; g.bvx = 0; g.bvy = 0;
             } else {
                 g.bvx += (tx - g.bx) * 30f * dt;
                 g.bvy += (ty - g.by) * 30f * dt;
@@ -991,8 +1002,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                     if (d >= minD) continue;
                     if (d < 0.01f) { dx = 1; dy = 0; d = 1; }
                     final float overlap = (minD - d) / d;
-                    final boolean aFixed = a == draggingGift || a == popGift;
-                    final boolean bFixed = b == draggingGift || b == popGift;
+                    if (!isTopDrop(a) && !isTopDrop(b)) continue;
+                    final boolean aFixed = a == draggingGift || a == popGift || !isTopDrop(a);
+                    final boolean bFixed = b == draggingGift || b == popGift || !isTopDrop(b);
                     if (aFixed && bFixed) continue;
                     final float wa = aFixed ? 0f : bFixed ? 1f : 0.5f;
                     final float wb = 1f - wa;
@@ -1002,7 +1014,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
             for (int i = 0; i < gifts.size(); ++i) {
                 final Gift g = gifts.get(i);
-                if (g == popGift || g == draggingGift || g.returning) continue;
+                if (true) continue; // ring bubbles go behind / in front of the avatar on their own
                 final float rg = dropRadius(g, r, pop);
                 float dx = g.bx - realCX, dy = g.by - realCY;
                 float d = (float) Math.hypot(dx, dy);
@@ -1022,7 +1034,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final Gift g = gifts.get(i);
             final float vx = (g.bx - g.prevX) / dt, vy = (g.by - g.prevY) / dt;
             final float speed = (float) Math.hypot(vx, vy);
-            final float target = 1f + Math.min(speed / dp(2200), 0.38f);
+            final float target = 1f + Math.min(speed / dp(1600), 0.22f) * (g == draggingGift ? 0.25f : 1f);
             if (speed > dp(40)) {
                 float a = (float) Math.toDegrees(Math.atan2(vy, vx));
                 float diff = a - g.angle;
@@ -1030,12 +1042,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 while (diff < -90) diff += 180;
                 g.angle += diff * Math.min(1f, dt * 14f);
             }
-            final float acc = 260f * (target - g.stretch) - 11f * g.stretchV;
-            g.stretchV += acc * dt;
-            g.stretch += g.stretchV * dt;
-            g.stretch = Utilities.clamp(g.stretch, 1.5f, 0.75f);
+            g.stretch += (target - g.stretch) * Math.min(1f, dt * 12f);
+            g.stretchV = 0f;
             // the gift leans into horizontal motion while the drop is held, straightens up after
-            final float tiltTarget = g.press > 0.05f ? Utilities.clamp(vx / dp(40), 22f, -22f) : 0f;
+            final float tiltTarget = 0f;
             g.tilt += (tiltTarget - g.tilt) * Math.min(1f, dt * 10f);
         }
 
@@ -1062,13 +1072,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 gy = AndroidUtilities.lerp(realCY, gy, giftCollapseYInterpolator.getInterpolation(collapse));
                 scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
             }
-            final float wobble = 1f + 0.05f * (float) Math.sin(t * 2.2f + gift.seed);
+            final float wobble = 1f;
+            final float front = (gift.depth + 1f) / 2f;
             gift.dX = gx;
             gift.dY = gy;
-            gift.dR = dropRadius(gift, r, pop) * scale;
+            gift.dR = dropRadius(gift, r, pop) * scale * lerp(BACK_SCALE, 1f, front);
             gift.dSx = gift.stretch * wobble;
             gift.dSy = 1f / (gift.stretch * wobble);
-            gift.dAlpha = alpha;
+            gift.dAlpha = alpha * lerp(BACK_ALPHA, 1f, front);
             gift.dLens = alpha >= 0.99f && collapse >= 1f && enter >= 1f;
             if (alpha > 0f) visible = true;
             if (gift.returning) fast = true;
@@ -1079,7 +1090,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         drawLens(canvas, false);
         for (int i = 0; i < gifts.size(); ++i) {
             final Gift gift = gifts.get(i);
-            if (!isTopDrop(gift)) drawDrop(canvas, gift);
+            if (!isTopDrop(gift) && gift.depth < 0f) drawDrop(canvas, gift);
         }
         // 6. held / popped / returning drops: above the avatar, over the whole screen
         topLayer.invalidate();
@@ -1110,7 +1121,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (draggingGift != null && gifts.contains(draggingGift) && draggingGift.bounds.contains(x, y)) return draggingGift;
             if (popGift != null && gifts.contains(popGift) && popGift.bounds.contains(x, y)) return popGift;
             for (int i = gifts.size() - 1; i >= 0; --i) {
-                if (gifts.get(i).bounds.contains(x, y)) return gifts.get(i);
+                final Gift g = gifts.get(i);
+                if (g.depth >= -0.3f && g.bounds.contains(x, y)) return g;
             }
             return null;
         }
