@@ -2421,7 +2421,7 @@ public class MusicPlayerSheet extends BottomSheet implements NotificationCenter.
         final boolean visible = active && isShowing() && playerLayout.getWindowVisibility() == View.VISIBLE
                 && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND);
         final boolean animating = visible && !MediaController.getInstance().isMessagePaused();
-        RhythmTap.setEnabled(visible);
+        RhythmTap.setEnabled(this, visible);
         rhythmBackground.setActive(active);
         rhythmBackground.setAnimating(animating);
         rhythmBackground.setParticlesEnabled(ExteraConfig.getPlayerParticles() && LiteMode.isEnabled(LiteMode.FLAG_PARTICLES));
@@ -2447,7 +2447,7 @@ public class MusicPlayerSheet extends BottomSheet implements NotificationCenter.
             colorAnimator = null;
         }
         coverColorsWait.cancel();
-        RhythmTap.setEnabled(false);
+        RhythmTap.setEnabled(this, false);
         rhythmBackground.setAnimating(false);
         lyricsRequest++;
         motionRequest++;

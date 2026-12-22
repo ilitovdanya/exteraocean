@@ -28,6 +28,7 @@ import androidx.media3.exoplayer.audio.TeeAudioProcessor;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.HashSet;
 
 @OptIn(markerClass = UnstableApi.class)
 public final class RhythmTap implements TeeAudioProcessor.AudioBufferSink {
@@ -45,6 +46,9 @@ public final class RhythmTap implements TeeAudioProcessor.AudioBufferSink {
         public int phrases;
         public boolean drop;
 
+        private RhythmTap source;
+        private long next;
+
         public void clearEvents() {
             beat = hat = 0f;
             downbeat = drop = false;
@@ -60,6 +64,7 @@ public final class RhythmTap implements TeeAudioProcessor.AudioBufferSink {
     private static final int FLAG_PHRASE = 2;
     private static final int FLAG_DROP = 4;
 
+    private static final HashSet<Object> listeners = new HashSet<>();
     private static volatile boolean enabled;
     private static volatile RhythmTap current;
 
@@ -76,6 +81,7 @@ public final class RhythmTap implements TeeAudioProcessor.AudioBufferSink {
     private final byte[] frameFlags = new byte[CAPACITY];
     private int head;
     private int count;
+    private long headNumber; // running number of the frame at head: every reader keeps its own place
 
     private int sampleRate;
     private int channelCount;
@@ -90,8 +96,16 @@ public final class RhythmTap implements TeeAudioProcessor.AudioBufferSink {
     private boolean playing;
     private float speed = 1f;
 
-    public static void setEnabled(boolean enabled) {
-        RhythmTap.enabled = enabled;
+    /** The analysis runs while anyone listens; every listener must switch itself off. */
+    public static void setEnabled(Object listener, boolean enabled) {
+        synchronized (listeners) {
+            if (enabled) {
+                listeners.add(listener);
+            } else {
+                listeners.remove(listener);
+            }
+            RhythmTap.enabled = !listeners.isEmpty();
+        }
     }
 
     public static RhythmTap getCurrent() {
@@ -205,6 +219,7 @@ public final class RhythmTap implements TeeAudioProcessor.AudioBufferSink {
     private synchronized void onFrame(RhythmAnalyzer.Frame frame) {
         if (count == CAPACITY) {
             head = (head + 1) % CAPACITY;
+            headNumber++;
             count--;
         }
         final int index = (head + count) % CAPACITY;
@@ -229,26 +244,32 @@ public final class RhythmTap implements TeeAudioProcessor.AudioBufferSink {
         if (playing) {
             position += Math.min(MAX_EXTRAPOLATION_US, (long) ((SystemClock.elapsedRealtimeNanos() - positionAtNs) / 1000f * speed));
         }
+        if (out.source != this) {
+            out.source = this;
+            out.next = headNumber;
+        }
         boolean consumed = false;
-        while (count > 0 && frameTime[head] <= position) {
-            out.bass = frameBass[head];
-            out.mid = frameMid[head];
-            out.high = frameHigh[head];
-            out.energy = frameEnergy[head];
-            out.bpm = frameBpm[head] * speed;
-            out.intensity = frameIntensity[head];
-            if (position - frameTime[head] <= STALE_EVENT_US) {
-                out.beat = Math.max(out.beat, frameBeat[head]);
-                out.hat = Math.max(out.hat, frameHat[head]);
-                final int flags = frameFlags[head];
+        for (out.next = Math.max(out.next, headNumber); out.next < headNumber + count; out.next++) {
+            final int index = (int) ((head + out.next - headNumber) % CAPACITY);
+            if (frameTime[index] > position) {
+                break;
+            }
+            out.bass = frameBass[index];
+            out.mid = frameMid[index];
+            out.high = frameHigh[index];
+            out.energy = frameEnergy[index];
+            out.bpm = frameBpm[index] * speed;
+            out.intensity = frameIntensity[index];
+            if (position - frameTime[index] <= STALE_EVENT_US) {
+                out.beat = Math.max(out.beat, frameBeat[index]);
+                out.hat = Math.max(out.hat, frameHat[index]);
+                final int flags = frameFlags[index];
                 out.downbeat |= (flags & FLAG_DOWNBEAT) != 0;
                 out.drop |= (flags & FLAG_DROP) != 0;
                 if ((flags & FLAG_PHRASE) != 0) {
                     out.phrases++;
                 }
             }
-            head = (head + 1) % CAPACITY;
-            count--;
             consumed = true;
         }
         return consumed;
@@ -268,10 +289,12 @@ public final class RhythmTap implements TeeAudioProcessor.AudioBufferSink {
     }
 
     private synchronized void clearFrames() {
+        headNumber += count;
         head = count = 0;
     }
 
     private synchronized void clear() {
+        headNumber += count;
         head = count = 0;
         positionUs = C.TIME_UNSET;
         baseTimeUs = C.TIME_UNSET;
