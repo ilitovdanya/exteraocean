@@ -228,7 +228,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         // ExteraOcean "Profile v2": floating bubble state
         public float seed = (float) (Math.random() * 100f);
         public float dX, dY, dR, dAlpha;                    // bubble of the current frame
-        final GiftsBeat.Jump jump = new GiftsBeat.Jump();
+        final GiftsBeat.Flash flash = new GiftsBeat.Flash();
         public float depth = 1f;                            // ring depth: -1 behind the avatar .. 1 in front
 
         public void copy(Gift b) {
@@ -239,7 +239,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             particles = b.particles;
             position = b.position;
             seed = b.seed;
-            jump.copy(b.jump);
+            flash.copy(b.flash);
         }
 
         private Paint bubbleGlowPaint, bubbleFillPaint, bubbleRimPaint;
@@ -275,20 +275,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
             canvas.save();
             canvas.translate(dX, dY);
-            // music: the ball stretches in flight and flattens on landing
-            final float stretch = 0.05f * jump.height() - 0.10f * jump.squash();
-            canvas.scale(R / 100f * (1f - stretch), R / 100f * (1f + stretch));
+            canvas.scale(R / 100f, R / 100f);
             bubbleGlowPaint.setAlpha(a);
             canvas.drawCircle(0, 0, 128f, bubbleGlowPaint);
-            if (jump.punch() > 0.02f) {
-                // a wave of light leaves the bubble on every hit
-                final float wave = 1.04f + 0.22f * (1f - jump.punch());
-                canvas.save();
-                canvas.scale(wave, wave);
-                bubbleGlowPaint.setAlpha((int) (a * Math.min(1f, jump.punch())));
-                canvas.drawCircle(0, 0, 128f, bubbleGlowPaint);
-                canvas.restore();
-            }
             bubbleFillPaint.setAlpha(a);
             canvas.drawCircle(0, 0, 100f, bubbleFillPaint);
             canvas.save();
@@ -304,11 +293,16 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 final int half = (int) (R * GIFT_SHARE);
                 canvas.save();
                 canvas.translate(dX, dY);
-                canvas.rotate(9f * jump.lean());
                 emojiDrawable.setBounds(-half, -half, half, half);
                 emojiDrawable.setAlpha(a);
                 emojiDrawable.draw(canvas);
                 canvas.restore();
+            }
+
+            if (flash.level() > 0.02f) {
+                // music: a see-through white flash over the whole bubble
+                flashPaint.setAlpha((int) (a * FLASH_ALPHA * flash.level()));
+                canvas.drawCircle(dX, dY, R, flashPaint);
             }
 
             final float t = (SystemClock.uptimeMillis() % 3_600_000L) / 1000f;
@@ -366,7 +360,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private static final float BUBBLE_R_DEPTH = 0.05f; // + in front, - behind
     private static final float GIFT_SHARE = 0.62f;     // half of the gift size, in bubble radii
     private static final int SPARKLES = 7;
-    private static final float RING_PERIOD = 30f;      // s for one turn around the avatar
+    private static final float RING_PERIOD = 37.5f;     // s for one turn around the avatar
     private static final float RING_X = 2.96f;         // long half-axis
     private static final float RING_Y = 0.76f;         // short half-axis
     private static final float RING_CENTER_X = -0.20f; // orbit centre from the avatar centre
@@ -374,19 +368,21 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private static final float[] RING_TILT = {6.8f, -11f}; // degrees; gifts take the two orbits in turn
     private static final float RING_RUSH = 0.15f;      // a little faster in front than behind
     private static final float BACK_ALPHA = 0.85f;
-    private static final float JUMP_HEIGHT = 0.32f;    // jump on a strong beat of the profile music
-    private static final float JUMP_GROW = 0.10f, BASS_GROW = 0.05f;
+    private static final float FLASH_ALPHA = 0.38f;    // white over the bubble on a strong beat of the profile music
+    private static final float FLASH_SWELL = 0.08f;    // and how much bigger it gets
     private float ring;
     private boolean ringLaidOut;
     private float ringClipBottom;
     private long lastFrameTime;
     private final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint flashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sparklePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path sparklePath = new Path();
     {
         highlightPaint.setShader(new RadialGradient(0, 0, 30f,
                 new int[]{ 0xF0FFFFFF, 0x80FFFFFF, 0x00FFFFFF },
                 new float[]{ 0f, 0.35f, 1f }, Shader.TileMode.CLAMP));
+        flashPaint.setColor(0xFFFFFFFF);
         sparklePaint.setColor(0xFFFFFFFF);
         sparklePath.moveTo(0, -1f);
         sparklePath.quadTo(0.12f, -0.12f, 1f, 0);
@@ -689,11 +685,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final float collapse = (isOpening || enter >= 1f) ? collapseProgress : Math.min(enter, collapseProgress);
             gift.dX = lerp(realCX, tx, giftCollapseXInterpolator.getInterpolation(collapse));
             gift.dY = lerp(realCY, ty, giftCollapseYInterpolator.getInterpolation(collapse));
-            gift.dR = avatarR * (BUBBLE_R + BUBBLE_R_DEPTH * gift.depth) * lerp(0.5f, 1f, enter) * lerp(0.5f, 1f, collapse);
-            // music: it grows from its lowest point and only jumps up, so it never comes down on the name
-            final float restR = gift.dR;
-            gift.dR *= 1f + JUMP_GROW * gift.jump.punch() + BASS_GROW * beat.bass;
-            gift.dY -= gift.dR - restR + avatarR * JUMP_HEIGHT * lerp(0.7f, 1f, front) * gift.jump.height() * collapse;
+            gift.dR = avatarR * (BUBBLE_R + BUBBLE_R_DEPTH * gift.depth) * lerp(0.5f, 1f, enter) * lerp(0.5f, 1f, collapse) * (1f + FLASH_SWELL * gift.flash.swell());
             gift.dAlpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha * lerp(BACK_ALPHA, 1f, front);
             if (gift.dAlpha > 0f) visible = true;
             if (gift.depth < 0f) gift.drawBubble(canvas, gift.dAlpha);
