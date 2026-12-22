@@ -368,7 +368,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private static final float[] RING_TILT = {6.8f, -11f}; // degrees; gifts take the two orbits in turn
     private static final float RING_RUSH = 0.15f;      // a little faster in front than behind
     private static final float BACK_ALPHA = 0.85f;
-    private static final float FLASH_ALPHA = 0.38f;    // white over the bubble on a strong beat of the profile music
+    private static final float FLASH_ALPHA = 0.28f;    // white over the bubble on a strong beat of the profile music
     private static final float FLASH_SWELL = 0.08f;    // and how much bigger it gets
     private float ring;
     private boolean ringLaidOut;
