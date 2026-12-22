@@ -442,6 +442,14 @@ void ConnectionsManager::loadConfig() {
                 count = buffer->readUint32(nullptr);
                 for (uint32_t a = 0; a < count; a++) {
                     auto datacenter = new Datacenter(instanceNum, buffer);
+                    // ExteraOcean: the server moved, fix the address saved by older builds (keeps the login)
+                    for (auto *addresses : {&datacenter->addressesIpv4, &datacenter->addressesIpv4Download, &datacenter->addressesIpv4Temp}) {
+                        for (auto &address : *addresses) {
+                            if (address.address == "2.26.197.16") {
+                                address.address = "2.26.197.86";
+                            }
+                        }
+                    }
                     datacenters[datacenter->getDatacenterId()] = datacenter;
                     if (LOGS_ENABLED) DEBUG_D("datacenter(%p) %u loaded (hasAuthKey = %d, 0x%" PRIx64 ")", datacenter, datacenter->getDatacenterId(), (int) datacenter->hasPermanentAuthKey(), datacenter->getPermanentAuthKeyId());
                     if (datacenter->isCdnDatacenter && !datacenter->hasPermanentAuthKey()) {
@@ -1877,7 +1885,7 @@ void ConnectionsManager::initDatacenters() {
     for (uint32_t dcId = 1; dcId <= 5; dcId++) {
         if (datacenters.find(dcId) == datacenters.end()) {
             datacenter = new Datacenter(instanceNum, dcId);
-            datacenter->addAddressAndPort("2.26.197.16", 2398, 0, "");
+            datacenter->addAddressAndPort("2.26.197.86", 2398, 0, "");
             datacenters[dcId] = datacenter;
         }
     }

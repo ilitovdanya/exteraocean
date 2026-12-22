@@ -136,7 +136,6 @@ import androidx.viewpager.widget.ViewPager;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.player.PlayerLauncher;
 import com.exteragram.messenger.config.BottomNavigationBar;
-import com.exteragram.messenger.debug.DebugConfig;
 import com.exteragram.messenger.IconPackType;
 import com.exteragram.messenger.icons.IconManager;
 import com.exteragram.messenger.api.ApiController;
@@ -1445,7 +1444,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             if (buttonsGlass != null) {
                 buttonsGlass.setButtonColor(btnColor, hasColorById);
-                buttonsGlass.setActionsBackdropColor(DebugConfig.getProfileColorDesign() ? ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundGray), 0xFF) : 0);
+                buttonsGlass.setActionsBackdropColor(isProfileColorDesign() ? ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundGray), 0xFF) : 0);
             }
 
             int gradientX = getWidth() / 2;
@@ -1705,7 +1704,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             bottomOverlayGradient.draw(canvas);
             canvas.drawRect(topOverlayRect, backgroundPaint);
             canvas.drawRect(bottomOverlayRect, backgroundPaint);
-            if (DebugConfig.getProfileColorDesign()) {
+            if (isProfileColorDesign()) {
                 photoFade.draw(canvas, getWidth(), getHeight(), (int) getActionsExtraHeight(), getThemedColor(Theme.key_windowBackgroundGray), alpha);
             }
 
@@ -4111,7 +4110,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             musicView = new ProfileMusicView(context, resourcesProvider);
             balanceView = new ProfileBalanceView(context, resourcesProvider);
             musicView.setTrailingView(balanceView);
-            musicView.setKeepColorsOnPhoto(DebugConfig.getProfileColorDesign());
+            musicView.setKeepColorsOnPhoto(isProfileColorDesign());
             if (buttonsGlass != null) {
                 musicView.setGlassFactory(buttonsGlass.actionsFactory);
             }
@@ -4158,7 +4157,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             });
 
             actionsView = new ProfileActionsView(context, ProfileUiHelper.getBandHeight(), resourcesProvider);
-            actionsView.setKeepColorsOnPhoto(DebugConfig.getProfileColorDesign());
+            actionsView.setKeepColorsOnPhoto(isProfileColorDesign());
             setActionsMode();
             updateNotifications(false);
 
@@ -6044,8 +6043,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarContainer2.addView(storyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         giftsView = new ProfileGiftsView(context, currentAccount, getDialogId(), avatarContainer, avatarImage, resourcesProvider);
         avatarContainer2.addView(giftsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        // ExteraOcean "Profile v2": held / popped drops are drawn above the avatar and the name
-        avatarContainer2.addView(giftsView.topLayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        // ExteraOcean "Profile v2": front bubbles are drawn above the avatar and below the name
+        avatarContainer2.addView(giftsView.topLayer, avatarContainer2.indexOfChild(nameTextView), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         updateProfileData(true);
 
         writeButton = new RLottieImageView(context);
@@ -8590,7 +8589,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (topView != null) {
             buttonsGlass.setButtonColor(topView.btnColor, topView.hasColorById);
         }
-        buttonsGlass.setActionsBackdropColor(DebugConfig.getProfileColorDesign() ? ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundGray), 0xFF) : 0);
+        buttonsGlass.setActionsBackdropColor(isProfileColorDesign() ? ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundGray), 0xFF) : 0);
         buttonsGlass.setPhotoProgress(buttonsPhotoProgress);
         if (actionsView != null) {
             actionsView.setGlassFactory(buttonsGlass.actionsFactory);
@@ -12869,7 +12868,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         setNavigationBarColor(getNavigationBarColor());
     }
 
+    private boolean isProfileColorDesign() {
+        return !isSettings() && ProfileColorTheme.isDesignEnabled(peerColor);
+    }
+
     private void updatedPeerColor() {
+        if (musicView != null) {
+            musicView.setKeepColorsOnPhoto(isProfileColorDesign());
+        }
+        if (actionsView != null) {
+            actionsView.setKeepColorsOnPhoto(isProfileColorDesign());
+        }
         profileColorTheme.set(isSettings() ? null : peerColor, fragmentView != null && !isPaused);
         adaptedColors.clear();
         if (topView != null) {

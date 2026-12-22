@@ -46,6 +46,7 @@ import android.util.SparseIntArray;
 
 import androidx.core.graphics.ColorUtils;
 
+import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.debug.DebugConfig;
 
 import org.telegram.messenger.ChatObject;
@@ -369,8 +370,13 @@ public final class ProfileColorTheme implements Theme.ResourcesProvider {
         return peerColors.getColor(user != null ? UserObject.getProfileColorId(user) : ChatObject.getProfileColorId(chat));
     }
 
+    /** ExteraOcean "Profile v2": the backdrop of a worn gift (its PeerColor has id -1) colours the whole profile. */
+    public static boolean isDesignEnabled(MessagesController.PeerColor peerColor) {
+        return DebugConfig.getProfileColorDesign() || ExteraConfig.getOceanProfileV2() && peerColor != null && peerColor.id == -1;
+    }
+
     public void set(MessagesController.PeerColor peerColor, boolean animated) {
-        if (!DebugConfig.getProfileColorDesign()) {
+        if (!isDesignEnabled(peerColor)) {
             peerColor = null;
         }
         final boolean samePeerColor = peerColor == lastPeerColor;
