@@ -335,14 +335,18 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     // ExteraOcean "Profile v2": pinned gifts go round the avatar in glowing bubbles, a tap opens the gift
-    private static final float BUBBLE_RADIUS_DP = 25f;
+    // two crossed orbits measured from the owner's reference recording; lengths are in avatar radii
+    private static final float BUBBLE_R = 0.52f;       // bubble radius half way round
+    private static final float BUBBLE_R_DEPTH = 0.12f; // + in front, - behind
     private static final float GIFT_SHARE = 0.62f;     // half of the gift size, in bubble radii
     private static final int SPARKLES = 7;
-    private static final float RING_PERIOD = 14f;      // s for one turn around the avatar
-    private static final float RING_X = 2.45f;         // ring half-width, in avatar radii
-    private static final float RING_Y = 1.1f;          // ring half-height, in avatar radii
-    private static final float RING_CENTER_Y = 0.3f;   // ring centre below the avatar centre, in avatar radii
-    private static final float BACK_SCALE = 0.8f;      // a bubble behind the avatar
+    private static final float RING_PERIOD = 30f;      // s for one turn around the avatar
+    private static final float RING_X = 2.96f;         // long half-axis
+    private static final float RING_Y = 1.13f;         // short half-axis
+    private static final float RING_CENTER_X = -0.20f; // orbit centre from the avatar centre
+    private static final float RING_CENTER_Y = 0.44f;
+    private static final float[] RING_TILT = {6.8f, -11f}; // degrees; gifts take the two orbits in turn
+    private static final float RING_RUSH = 0.15f;      // a little faster in front than behind
     private static final float BACK_ALPHA = 0.85f;
     private float ring;
     private boolean ringLaidOut;
@@ -631,26 +635,31 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         lastFrameTime = now;
         final float t = (now % 3_600_000L) / 1000f;
 
-        final float r = dp(BUBBLE_RADIUS_DP);
         final float avatarR = realW / 2f;
         ring = (float) ((ring + 2 * Math.PI / RING_PERIOD * dt) % (2 * Math.PI));
-        final float ringRx = Math.max(Math.min(avatarR * RING_X, getWidth() / 2f - r * 1.25f), avatarR + r);
-        final float ringRy = avatarR * RING_Y;
+        final float centerX = realCX + avatarR * RING_CENTER_X, centerY = realCY + avatarR * RING_CENTER_Y;
+        // narrow screens: never wider than the header
+        final float fit = Math.min(1f, (Math.min(centerX, getWidth() - centerX) - avatarR * BUBBLE_R) / (avatarR * RING_X));
+        final float ringRx = avatarR * RING_X * fit, ringRy = avatarR * RING_Y;
 
         boolean visible = false;
         for (int i = 0; i < gifts.size(); ++i) {
             final Gift gift = gifts.get(i);
-            final double slot = ring + i * 2 * Math.PI / gifts.size();
+            final double u = ring + i * 2 * Math.PI / gifts.size();
+            final double slot = u - RING_RUSH * Math.cos(u);
             gift.depth = (float) Math.sin(slot);
+            final double tilt = Math.toRadians(RING_TILT[i % RING_TILT.length]);
+            final float cos = (float) Math.cos(tilt), sin = (float) Math.sin(tilt);
             final float front = (gift.depth + 1f) / 2f;
-            final float tx = realCX + ringRx * (float) Math.cos(slot);
-            final float ty = realCY + avatarR * RING_CENTER_Y + ringRy * gift.depth + dp(3) * (float) Math.sin(t * 1.1f + gift.seed);
+            final float ex = ringRx * (float) Math.cos(slot), ey = ringRy * gift.depth;
+            final float tx = centerX + ex * cos - ey * sin;
+            final float ty = centerY + ex * sin + ey * cos + dp(2) * (float) Math.sin(t * 1.1f + gift.seed);
 
             final float enter = gift.animatedFloat.set(1.0f);
             final float collapse = (isOpening || enter >= 1f) ? collapseProgress : Math.min(enter, collapseProgress);
             gift.dX = lerp(realCX, tx, giftCollapseXInterpolator.getInterpolation(collapse));
             gift.dY = lerp(realCY, ty, giftCollapseYInterpolator.getInterpolation(collapse));
-            gift.dR = r * lerp(0.5f, 1f, enter) * lerp(0.5f, 1f, collapse) * lerp(BACK_SCALE, 1f, front);
+            gift.dR = avatarR * (BUBBLE_R + BUBBLE_R_DEPTH * gift.depth) * lerp(0.5f, 1f, enter) * lerp(0.5f, 1f, collapse);
             gift.dAlpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha * lerp(BACK_ALPHA, 1f, front);
             if (gift.dAlpha > 0f) visible = true;
             if (gift.depth < 0f) gift.drawBubble(canvas, gift.dAlpha);

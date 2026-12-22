@@ -12365,7 +12365,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 Drawable rightDrawable1 = null;
                 Drawable rightDrawable2 = null;
 
-                boolean hasStatus = !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0;
+                // ExteraOcean: a worn gift is shown on support accounts too
+                boolean hasStatus = (!MessagesController.isSupportUser(user) || user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible) && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0;
                 boolean isPremium = getMessagesController().isPremiumUser(user);
 
                 ArrayList<Drawable> statusIcons = new ArrayList<>();
