@@ -293,7 +293,8 @@ public class MainMenuHelper {
 
         List<AttachMenuBotInfo> items = new ArrayList<>();
         for (TLRPC.TL_attachMenuBot attachMenuBot : menuBots.bots) {
-            if (!attachMenuBot.show_in_side_menu) {
+            // OceanGram: the server lists every bot's mini app here under the default name "main"; hidden for now.
+            if (!attachMenuBot.show_in_side_menu || "main".equals(attachMenuBot.short_name)) {
                 continue;
             }
 
