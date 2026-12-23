@@ -279,7 +279,13 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
         return state.can_export_phrase || storage != null && storage.containsSecretPhrase(state.public_key);
     }
 
+    /** OceanGram: Grams live on the server's own ledger, so sending needs no local signing key. */
     public boolean canSend() {
+        return state instanceof TL_wallet.TL_walletState;
+    }
+
+    /** Whether this device can sign blockchain messages (the upstream meaning of canSend). */
+    public boolean hasSigningKey() {
         if (!(state instanceof TL_wallet.TL_walletState)) return false;
         final TL_wallet.TL_walletState state = (TL_wallet.TL_walletState) this.state;
         return state.backup_enabled || storage != null && storage.containsSecretPhrase(state.public_key);
@@ -1459,31 +1465,34 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
         });
     }
 
+    /** OceanGram: ledger transfers are free, there is no chain to emulate a fee on. */
     public Runnable emulateSend(String address, long amount, String comment, byte[] comment_recipient_public_key, Utilities.Callback2<TL_wallet.walletTransaction, String> whenDone) {
-        class EmulationRequest implements Runnable {
-            private volatile boolean cancelled;
-            private Runnable cancelEmulation;
+        final Runnable request = () -> {
+            final TL_wallet.walletTransaction transaction = new TL_wallet.walletTransaction();
+            transaction.peer = createRecipientPeer(null, address, null);
+            transaction.amount = amount;
+            transaction.comment = comment;
+            transaction.fee = 0;
+            transaction.date = now();
+            whenDone.run(transaction, null);
+        };
+        AndroidUtilities.runOnUIThread(request);
+        return () -> AndroidUtilities.cancelRunOnUIThread(request);
+    }
 
-            @Override
-            public synchronized void run() {
-                if (cancelled) return;
-                cancelEmulation = engine.emulateSend(address, amount, comment, comment_recipient_public_key, (transaction, error) -> {
-                    if (!cancelled) whenDone.run(transaction, error);
-                });
-            }
-
-            public synchronized void cancel() {
-                if (cancelled) return;
-                cancelled = true;
-                if (cancelEmulation != null) {
-                    cancelEmulation.run();
-                    cancelEmulation = null;
-                }
-            }
+    /** Transfer request understood by the OceanGram server: "OGT1" + JSON, in place of a signed TON message. */
+    private static TL_wallet.sendTransfer createLedgerTransfer(String address, long amount, String comment) {
+        try {
+            final JSONObject json = new JSONObject();
+            json.put("address", address);
+            json.put("amount", amount);
+            if (!TextUtils.isEmpty(comment)) json.put("comment", comment);
+            final TL_wallet.sendTransfer transfer = new TL_wallet.sendTransfer();
+            transfer.data_normal = ("OGT1" + json).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            return transfer;
+        } catch (Exception e) {
+            return null;
         }
-        final EmulationRequest request = new EmulationRequest();
-        whenReady(request);
-        return request::cancel;
     }
 
     public Runnable emulateSendNFT(String address, TL_wallet.nftItem collectible, Utilities.Callback2<TL_wallet.walletTransaction, String> whenDone) {
@@ -1659,22 +1668,30 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
                       TL_wallet.nftItem collectible, String domain, Utilities.Callback<String> whenSent,
                       Utilities.Callback<TL_wallet.walletTransaction> whenQueued, GramWalletTonConnect.Transaction raw) {
         final String sourceAddress = getAddress();
+        final boolean ledger = collectible == null && raw == null;
+        if (ledger && user == null) {
+            // Only OceanGram accounts can receive Grams; an outside address would leave the ledger.
+            final String unavailable = LocaleController.getString(R.string.WalletRecipientUnavailable);
+            if (whenSent != null) whenSent.run(unavailable);
+            else BulletinFactory.showError(unavailable);
+            return;
+        }
         log("send to " + address + ", amount " + amount + ", when ready...");
         whenReady(() -> {
             final Runnable runnable = () -> {
-                log("send " + address + ": ready, get secret phrase");
-                getSecretPhrase((phrase, error) -> {
+                log("send " + address + ": ready" + (ledger ? "" : ", get secret phrase"));
+                final Utilities.Callback2<SecretPhrase, String> onPhrase = (phrase, error) -> {
                     if (error != null) {
                         if (whenSent != null) whenSent.run(error);
                         else BulletinFactory.showError(error);
                         return;
                     }
-                    if (phrase == null) {
+                    if (!ledger && phrase == null) {
                         if (whenSent != null) whenSent.run("NULL_ERROR");
                         else BulletinFactory.showError("NULL_ERROR");
                         return;
                     }
-                    if (engine == null) {
+                    if (!ledger && engine == null) {
                         if (whenSent != null) whenSent.run("NULL_ENGINE");
                         else BulletinFactory.showError("NULL_ENGINE");
                         return;
@@ -1690,8 +1707,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
                     transaction.pending = true;
                     transaction.comment = comment;
                     transaction.comment_encrypted = false;
-                    transaction.comment_encrypted_preparing = collectible == null
-                            && comment_recipient_public_key != null && !TextUtils.isEmpty(comment);
+                    transaction.comment_encrypted_preparing = false;
                     transaction.date = getConnectionsManager().getCurrentTime();
                     transaction.amount = amount;
                     transaction.nft = collectible;
@@ -1736,8 +1752,6 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
                         whenSent.run(null);
                     }
 
-                    final String relayer_address = gasless == null || TextUtils.isEmpty(gasless.relayer_address) || !gasless.available ? null : gasless.relayer_address;
-
                     log("prepare sending");
                     final Utilities.Callback3<TL_wallet.sendTransfer, String, String> onPrepared = (sendTransfer, encrypted_comment, error2) -> {
                         if (sendTransfer == null) {
@@ -1773,6 +1787,9 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
                             if (!success) {
                                 fail.run();
                                 err("sendTransfer: " + (error3 != null && error3.text != null ? error3.text : "NULL_ERROR"));
+                                if (ledger && !confirmed) {
+                                    BulletinFactory.showError(error3 != null && error3.text != null ? error3.text : "NULL_ERROR");
+                                }
                                 return;
                             }
 
@@ -1788,11 +1805,16 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
                         engine.prepareSendNFT(phrase, address, collectible.address, comment,
                                 (transfer, prepareError) -> onPrepared.run(transfer, null, prepareError));
                     } else {
-                        engine.prepareSend(phrase, address, amount, comment, comment_recipient_public_key, relayer_address, onPrepared);
+                        onPrepared.run(createLedgerTransfer(address, amount, comment), null, null);
                     }
-                });
+                };
+                if (ledger) {
+                    onPhrase.run(null, null);
+                } else {
+                    getSecretPhrase(onPhrase);
+                }
             };
-            if (needsPasscode() && !needsFingerprint()) {
+            if (needsPasscode() && (ledger || !needsFingerprint())) {
                 log("send " + address + ": asking passcode");
                 final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
                 if (lastFragment == null) return;

@@ -858,11 +858,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         return recipientAddress;
     }
     public byte[] getPublicKey() {
-        if (recipient == null) return null;
-        if (recipient.public_key == null) return null;
-        for (int i = 0; i < recipient.public_key.length; ++i)
-            if (recipient.public_key[i] != 0)
-                return recipient.public_key;
+        // OceanGram: comments travel over the server as is, there is nobody to encrypt them for.
         return null;
     }
 
@@ -1480,7 +1476,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         builder.setTitle(getString(R.string.WalletAddComment));
 
         final EditTextBoldCursor editText = new EditTextBoldCursor(context) {
-            private int remaining = 960;
+            private int remaining = 512;
             private final AnimatedColor limitColor = new AnimatedColor(this);
             private final AnimatedTextView.AnimatedTextDrawable limit = new AnimatedTextView.AnimatedTextDrawable(false, true, true);
             {
@@ -1499,7 +1495,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
             protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
                 super.onTextChanged(text, start, lengthBefore, lengthAfter);
                 if (limit == null) return;
-                remaining = 960 - text.toString().getBytes(StandardCharsets.UTF_8).length;
+                remaining = 512 - text.toString().codePointCount(0, text.length());
                 limit.cancelAnimation();
                 limit.setText(remaining <= 100 ? Integer.toString(remaining) : "", isAttachedToWindow());
                 invalidate();
@@ -1539,6 +1535,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         publicCommentCell.getCheckBoxView().setLayoutParams(lp);
         publicCommentCell.setPadding(LocaleController.isRTL ? dp(4) : 0, dp(12), LocaleController.isRTL ? 0 : dp(4), dp(12));
         publicCommentCell.setEnabled(getPublicKey() != null);
+        publicCommentCell.setVisibility(getPublicKey() != null ? View.VISIBLE : View.GONE);
         publicCommentCell.setOnClickListener(v -> publicCommentCell.setChecked(!publicCommentCell.isChecked(), true));
 
         final LinearLayout container = new LinearLayout(context);
@@ -1555,7 +1552,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
             dialog.dismiss();
         });
         builder.setPositiveButton(getString(R.string.Add), (dialog, which) -> {
-            if (editText.getText().toString().getBytes(StandardCharsets.UTF_8).length > 960) {
+            if (editText.getText().toString().codePointCount(0, editText.length()) > 512) {
                 AndroidUtilities.shakeViewSpring(editText, shakeDp = -shakeDp);
                 return;
             }

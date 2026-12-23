@@ -709,20 +709,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         sendButton.setText(LocaleController.getString(R.string.WalletSend));
         sendButton.setEnabled(GramWallet.getInstance(currentAccount).canSend());
         sendButton.setOnClickListener(v -> {
-            final GramWallet wallet = GramWallet.getInstance(currentAccount);
-            if (sendButton.isLoading()) return;
-            sendButton.setLoading(true);
-            wallet.makeSureSecretPhraseBackedUpLocally(false, false, error -> {
-                sendButton.setLoading(false);
-                if ("NO_LOCAL_BACKUP".equalsIgnoreCase(error)) {
-                    presentFragment(new WalletImportFragment().setMatchPublicKey(wallet.getPublicKey()));
-                    return;
-                } else if (error != null) {
-                    BulletinFactory.of(WalletActivity.this).showForError(error);
-                    return;
-                }
-                presentFragment(new WalletSendSelectSender());
-            });
+            // OceanGram: no recovery phrase is involved in ledger transfers.
+            presentFragment(new WalletSendSelectSender());
         });
         buttonsContainer.addView(sendButton, LayoutHelper.createLinear(0, 48, 1.0f, 4, 0, 0, 0));
         updateButtonColors(card.getStickerStyle());
@@ -2899,7 +2887,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                         : wallet.emulateSend(T.peer.address, T.amount, typingComment[0], typingCommentEncrypted[0] ? commentRecipientPublicKey : null, onFee);
             };
             final EditTextBoldCursor editText = commentEditText = new EditTextBoldCursor(context) {
-                private int remaining = 960;
+                private int remaining = 512;
                 private final AnimatedColor limitColor = new AnimatedColor(this);
                 private final AnimatedTextView.AnimatedTextDrawable limit = new AnimatedTextView.AnimatedTextDrawable(false, true, true);
                 {
@@ -2918,7 +2906,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
                     super.onTextChanged(text, start, lengthBefore, lengthAfter);
                     if (limit == null) return;
-                    remaining = 960 - text.toString().getBytes(StandardCharsets.UTF_8).length;
+                    remaining = 512 - text.toString().codePointCount(0, text.length());
                     limit.cancelAnimation();
                     limit.setText(remaining <= 100 ? Integer.toString(remaining) : "", isAttachedToWindow());
                     invalidate();
@@ -3297,7 +3285,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                         : GramWallet.formatGramsWithUnit(Math.abs(initialTransaction.amount))));
             okButton.setOnClickListener(v -> {
                 if (okButton.isLoading()) return;
-                if (commentEditText != null && commentEditText.getText().toString().getBytes(StandardCharsets.UTF_8).length > 960) {
+                if (commentEditText != null && commentEditText.getText().toString().codePointCount(0, commentEditText.length()) > 512) {
                     AndroidUtilities.shakeViewSpring(commentEditText);
                     return;
                 }

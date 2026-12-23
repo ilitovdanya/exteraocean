@@ -75,7 +75,9 @@ import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.bots.ChannelAffiliateProgramsFragment;
+import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.WalletDiamondView;
+import org.telegram.ui.Wallet.WalletSendSelectSender;
 
 import java.util.ArrayList;
 
@@ -333,6 +335,8 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
                 Browser.openUrlInSystemBrowser(getContext(), getString(R.string.TopUpViaFragmentLink));
             });
             oneButtonsLayout.addView(buyButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL));
+        } else if (getMessagesController().config.walletAvailable.get()) {
+            oneButtonsLayout.addView(createSendButton(), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL));
         }
 
         twoButtonsLayout = new LinearLayout(getContext()) {
@@ -354,6 +358,8 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
         });
         if (allowTopUp) {
             twoButtonsLayout.addView(topUpButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER, 1, 0, 0, 8, 0));
+        } else if (getMessagesController().config.walletAvailable.get()) {
+            twoButtonsLayout.addView(createSendButton(), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER, 1, 0, 0, 8, 0));
         }
 
         withdrawButton = new ButtonWithCounterView(getContext(), resourceProvider).setRound();
@@ -382,6 +388,17 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
         }
 
         return fragmentView;
+    }
+
+    private ButtonWithCounterView createSendButton() {
+        final ButtonWithCounterView button = new ButtonWithCounterView(getContext(), resourceProvider).setRound();
+        button.setText(getString(R.string.Send), false);
+        button.setOnClickListener(v -> {
+            // Starts loading the wallet, so the amount screen already knows the balance.
+            GramWallet.getInstance(currentAccount);
+            presentFragment(new WalletSendSelectSender());
+        });
+        return button;
     }
 
     private void updateBalance() {

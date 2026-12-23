@@ -163,10 +163,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
     private AlertDialog commentDialog;
 
     public byte[] getPublicKey() {
-        if (recipientPublicKey == null) return null;
-        for (int i = 0; i < recipientPublicKey.length; ++i)
-            if (recipientPublicKey[i] != 0)
-                return recipientPublicKey;
+        // OceanGram: comments travel over the server as is, there is nobody to encrypt them for.
         return null;
     }
 
@@ -657,7 +654,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         builder.setTitle(getString(R.string.WalletAddComment));
 
         final EditTextBoldCursor editText = new EditTextBoldCursor(context) {
-            private int remaining = 960;
+            private int remaining = 512;
             private final AnimatedColor limitColor = new AnimatedColor(this);
             private final AnimatedTextView.AnimatedTextDrawable limit = new AnimatedTextView.AnimatedTextDrawable(false, true, true);
             {
@@ -676,7 +673,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
             protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
                 super.onTextChanged(text, start, lengthBefore, lengthAfter);
                 if (limit == null) return;
-                remaining = 960 - text.toString().getBytes(StandardCharsets.UTF_8).length;
+                remaining = 512 - text.toString().codePointCount(0, text.length());
                 limit.cancelAnimation();
                 limit.setText(remaining <= 100 ? Integer.toString(remaining) : "", isAttachedToWindow());
                 invalidate();
@@ -735,6 +732,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
                 dp(12)
         );
         publicCommentCell.setEnabled(getPublicKey() != null);
+        publicCommentCell.setVisibility(getPublicKey() != null ? View.VISIBLE : View.GONE);
         publicCommentCell.setOnClickListener(v ->
                 publicCommentCell.setChecked(!publicCommentCell.isChecked(), true));
 
@@ -756,7 +754,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         builder.setWidth(dp(292));
         builder.setNegativeButton(getString(R.string.Cancel), (dialog, which) -> dialog.dismiss());
         builder.setPositiveButton(getString(R.string.Add), (dialog, which) -> {
-            if (editText.getText().toString().getBytes(StandardCharsets.UTF_8).length > 960) {
+            if (editText.getText().toString().codePointCount(0, editText.length()) > 512) {
                 AndroidUtilities.shakeViewSpring(editText, shakeDp = -shakeDp);
                 return;
             }

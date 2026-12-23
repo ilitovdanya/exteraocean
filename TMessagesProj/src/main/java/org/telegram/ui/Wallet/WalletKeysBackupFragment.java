@@ -666,7 +666,7 @@ public class WalletKeysBackupFragment extends UniversalFragment implements Notif
                         }
                         done.run(null);
                         final ArrayList<String> displayedWords = phrase.toWordsForDisplay();
-                        showRecoveryPhraseAlert(getContext(), displayedWords, resourceProvider, BuildVars.DEBUG_PRIVATE_VERSION && wallet.canSend() ? done2 -> {
+                        showRecoveryPhraseAlert(getContext(), displayedWords, resourceProvider, BuildVars.DEBUG_PRIVATE_VERSION && wallet.hasSigningKey() ? done2 -> {
                             wallet.makeSureSecretPhraseBackedUpLocally(true, false, error -> {
                                 if (error != null) {
                                     done2.run(error);
