@@ -15,6 +15,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.core.widget.NestedScrollView;
 
@@ -169,7 +170,7 @@ public class AdventSheet extends BottomSheet {
     }
 
     private void toast(String error) {
-        android.widget.Toast.makeText(getContext(), AdventApi.errorText(error), android.widget.Toast.LENGTH_LONG).show();
+        Toast.makeText(getContext(), AdventApi.errorText(error), Toast.LENGTH_LONG).show();
     }
 
     private void onButton() {
