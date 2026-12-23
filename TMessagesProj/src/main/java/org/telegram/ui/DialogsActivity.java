@@ -641,6 +641,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private DialogsActivityTopBubblesFadeView topBubblesFadeView;
     private ActiveGiftAuctionsHintCell activeGiftAuctionsHintCell;
     private ExportPanelCell exportPanelCell;
+    private com.exteragram.messenger.advent.AdventBannerView adventBanner;
     private DialogsHintCell dialogsHintCell;
     private UnconfirmedAuthHintCell authHintCell;
     private Long cacheSize, deviceSize;
@@ -3385,6 +3386,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         authHintCell = null;
         activeGiftAuctionsHintCell = null;
         exportPanelCell = null;
+        adventBanner = null;
         dialogsHintCell = null;
         communityPendingRequests = null;
         topPanelLayout = null;
@@ -6550,6 +6552,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         checkUnconfirmedAuthHintCellVisibility();
         checkActiveGiftAuctionsHintCellVisibility();
         checkExportPanelVisibility();
+        checkAdventBannerVisibility();
     }
 
     private void checkUnconfirmedAuthHintCellVisibility() {
@@ -6592,6 +6595,25 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         if (activeGiftAuctionsHintCell != null) {
             topPanelLayout.setViewVisible(activeGiftAuctionsHintCell, isVisible);
+        }
+    }
+
+    private void checkAdventBannerVisibility() {
+        if (fragmentView == null || topPanelLayout == null) {
+            return;
+        }
+        final boolean isVisible = !isInPreviewMode()
+            && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT
+            && com.exteragram.messenger.advent.AdventApi.isShown(currentAccount)
+            && (rightSlidingDialogContainer == null || !rightSlidingDialogContainer.hasFragment())
+            && !animatorSearchVisible.getValue();
+        if (isVisible && adventBanner == null) {
+            adventBanner = new com.exteragram.messenger.advent.AdventBannerView(getContext());
+            adventBanner.setOnClickListener(v -> showDialog(new com.exteragram.messenger.advent.AdventSheet(getContext(), currentAccount)));
+            topPanelLayout.addView(adventBanner);
+        }
+        if (adventBanner != null) {
+            topPanelLayout.setViewVisible(adventBanner, isVisible);
         }
     }
 
