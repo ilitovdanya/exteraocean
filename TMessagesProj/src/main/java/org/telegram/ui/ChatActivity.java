@@ -23991,6 +23991,7 @@ public class ChatActivity extends BaseFragment implements
                                 ChatActivitySideControlsButtonsLayout.BUTTON_MENTION,
                                 newMentionsCount = loaded_mentions_count, true);
                         }
+                        checkMentionsCountOnServer();
                     }
                 } else if (!universalNotify) {
                     if (newRowsCount != 0) {
@@ -50717,6 +50718,41 @@ public class ChatActivity extends BaseFragment implements
             getMediaDataController().searchMessagesInChat(null, dialog_id, mergeDialogId, classGuid, searchUp ? (reversed ? 2 : 1) : (reversed ? 1 : 2), threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction, searchFilterUiHelper.getFilter());
             showMessagesSearchListView(false);
         }
+    }
+
+    // The saved counter is not lowered when mentions are read on another device, so the "@" button
+    // could stay with nothing left to read. Ask the server once when the chat is opened.
+    private void checkMentionsCountOnServer() {
+        if (chatMode != 0 || !ChatObject.isChannel(currentChat) || threadMessageId != 0 && !isTopic) {
+            return;
+        }
+        final int countBefore = newMentionsCount;
+        final TLRPC.TL_messages_getUnreadMentions req = new TLRPC.TL_messages_getUnreadMentions();
+        req.peer = getMessagesController().getInputPeer(dialog_id);
+        req.limit = 1;
+        if (isTopic) {
+            req.top_msg_id = (int) threadMessageId;
+            req.flags |= 1;
+        }
+        getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (error != null || !(response instanceof TLRPC.messages_Messages) || isFinishing() || newMentionsCount != countBefore) {
+                return;
+            }
+            final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+            final int count = Math.max(res.count, res.messages.size());
+            if (count >= newMentionsCount) {
+                return;
+            }
+            newMentionsCount = count;
+            getMessagesStorage().resetMentionsCount(dialog_id, getTopicId(), count);
+            if (count == 0) {
+                hasAllMentionsLocal = true;
+                showMentionDownButton(false, true);
+            } else if (sideControlsButtonsLayout != null) {
+                hasAllMentionsLocal = false;
+                sideControlsButtonsLayout.setButtonCount(ChatActivitySideControlsButtonsLayout.BUTTON_MENTION, newMentionsCount, true);
+            }
+        }));
     }
 
     private void loadLastUnreadMention() {
