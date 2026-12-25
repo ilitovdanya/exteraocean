@@ -370,9 +370,9 @@ public final class ProfileColorTheme implements Theme.ResourcesProvider {
         return peerColors.getColor(user != null ? UserObject.getProfileColorId(user) : ChatObject.getProfileColorId(chat));
     }
 
-    /** ExteraOcean "Profile v2": the backdrop of a worn gift (its PeerColor has id -1) colours the whole profile. */
+    /** ExteraOcean "Profile v2": the backdrop of a worn gift or the chosen profile colour covers the whole profile. */
     public static boolean isDesignEnabled(MessagesController.PeerColor peerColor) {
-        return DebugConfig.getProfileColorDesign() || ExteraConfig.getOceanProfileV2() && peerColor != null && peerColor.id == -1;
+        return DebugConfig.getProfileColorDesign() || ExteraConfig.getOceanProfileV2() && peerColor != null;
     }
 
     public void set(MessagesController.PeerColor peerColor, boolean animated) {
