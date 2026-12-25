@@ -59,6 +59,9 @@ import com.android.billingclient.api.BillingFlowParams;
 import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 
+import com.exteragram.messenger.autobuy.AutoBuyActivity;
+import com.exteragram.messenger.autobuy.AutoBuyCell;
+
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BillingController;
@@ -160,6 +163,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
 
     int rowCount;
     int paddingRow;
+    int autoBuyRow;
     int featuresStartRow;
     int featuresEndRow;
     int moreHeaderRow;
@@ -839,6 +843,10 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
             if (!getUserConfig().isClientActivated()) {
                 return;
             }
+            if (view instanceof AutoBuyCell) {
+                presentFragment(new AutoBuyActivity());
+                return;
+            }
             if (position == showAdsRow) {
                 TLRPC.UserFull userFull = getMessagesController().getUserFull(getUserConfig().getClientUserId());
                 if (userFull == null) return;
@@ -1429,6 +1437,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         showAdsInfoRow = -1;
 
         paddingRow = rowCount++;
+        autoBuyRow = type == FEATURES_PREMIUM ? rowCount++ : -1;
         featuresStartRow = rowCount;
         rowCount += premiumFeatures.size();
         featuresEndRow = rowCount;
@@ -1515,7 +1524,8 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
             TYPE_SHADOW = 5,
             TYPE_BOTTOM_PADDING = 6,
             TYPE_HEADER = 7,
-            TYPE_CHECK = 8;
+            TYPE_CHECK = 8,
+            TYPE_AUTO_BUY = 9;
 
         @NonNull
         @Override
@@ -1587,6 +1597,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                     break;
                 case TYPE_HEADER:
                     view = new HeaderCell(context);
+                    break;
+                case TYPE_AUTO_BUY:
+                    view = new AutoBuyCell(context);
                     break;
                 case TYPE_CHECK:
                     view = new TextCell(context, 23, false, true, resourceProvider);
@@ -1697,6 +1710,8 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         public int getItemViewType(int position) {
             if (position == paddingRow) {
                 return TYPE_PADDING;
+            } else if (position == autoBuyRow) {
+                return TYPE_AUTO_BUY;
             } else if (position >= featuresStartRow && position < featuresEndRow || position >= moreFeaturesStartRow && position < moreFeaturesEndRow) {
                 return TYPE_FEATURE;
             } else if (position == helpUsRow) {
@@ -1715,7 +1730,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            return holder.getItemViewType() == TYPE_FEATURE || holder.getItemViewType() == TYPE_CHECK;
+            return holder.getItemViewType() == TYPE_FEATURE || holder.getItemViewType() == TYPE_CHECK || holder.getItemViewType() == TYPE_AUTO_BUY;
         }
     }
 
