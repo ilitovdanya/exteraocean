@@ -32,20 +32,37 @@ import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Stars.StarsIntroActivity;
 
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
 
-/** Shared look of the auto-buy screens: colours, texts, the star, buttons. */
+/** Shared look of the auto-buy screens: colours of the current theme, texts, the star, buttons. */
 final class AutoBuyUi {
-
-    static final int BLUE_1 = 0xFF1B86E3, BLUE_2 = 0xFF35A4F6, GREEN = 0xFF2FB367;
 
     static boolean dark() {
         return Theme.isCurrentThemeDark();
     }
 
     static int accent() {
-        return dark() ? 0xFF58B2FF : 0xFF1D8BE6;
+        return Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader);
+    }
+
+    /** Buttons and other filled parts, the same as the app's own buttons. */
+    static int fill() {
+        return Theme.getColor(Theme.key_featuredStickers_addButton);
+    }
+
+    static int onFill() {
+        return Theme.getColor(Theme.key_featuredStickers_buttonText);
+    }
+
+    static int back() {
+        return Theme.getColor(Theme.key_windowBackgroundGray);
+    }
+
+    /** Changes with any of the theme's colours used here. */
+    static int look() {
+        return Arrays.hashCode(new int[]{dark() ? 1 : 0, accent(), fill(), onFill(), back(), ink(), gray(), card(), sheet()});
     }
 
     static int ink() {
@@ -79,8 +96,9 @@ final class AutoBuyUi {
         return d;
     }
 
-    static GradientDrawable blue(float radius) {
-        final GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{BLUE_1, BLUE_2});
+    static GradientDrawable filled(float radius) {
+        final int from = Theme.isCurrentThemeMonet() ? fill() : ColorUtils.blendARGB(fill(), 0xFF000000, .12f);
+        final GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{from, fill()});
         d.setCornerRadius(dpf2(radius));
         return d;
     }
@@ -102,11 +120,11 @@ final class AutoBuyUi {
     }
 
     static TextView button(Context context, CharSequence title, boolean main, int on) {
-        final TextView view = text(context, 17, main ? 0xFFFFFFFF : accent(), true);
+        final TextView view = text(context, 17, main ? onFill() : accent(), true);
         view.setGravity(Gravity.CENTER);
         view.setSingleLine();
         view.setText(title);
-        view.setBackground(main ? blue(26) : round(soft(on), 26));
+        view.setBackground(main ? filled(26) : round(soft(on), 26));
         ScaleStateListAnimator.apply(view, .02f, 1.5f);
         return view;
     }
@@ -169,7 +187,6 @@ final class AutoBuyUi {
             final int left = Math.round(x + paint.getTextSize() * .13f);
             final int cy = Math.round(y - paint.getTextSize() * .355f); // the middle of the digits
             star.setBounds(left, cy - size / 2, left + size, cy - size / 2 + size);
-            star.setAlpha(paint.getAlpha());
             star.draw(canvas);
         }
     }

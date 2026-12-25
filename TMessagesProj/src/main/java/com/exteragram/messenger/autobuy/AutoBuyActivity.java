@@ -54,7 +54,8 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
     private final String[] planNonce = new String[8];
 
     private FrameLayout root;
-    private Boolean builtDark;
+    private int builtLook;
+    private final Runnable rebuild = this::rebuild;
     private NestedScrollView scroll;
     private FrameLayout bar;
     private View barBackground;
@@ -62,6 +63,15 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
     private HeroView hero;
     private ToggleView toggle;
     private LinearLayout content;
+
+    /** The row on the Premium screen. */
+    public static String rowTitle() {
+        return tr("Автопокупка подарков", "Gift auto-buy");
+    }
+
+    public static String rowText() {
+        return tr("Новые подарки купятся сами, даже если приложение закрыто.", "New gifts buy themselves, even while the app is closed.");
+    }
 
     @Override
     public boolean onFragmentCreate() {
@@ -73,12 +83,14 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starBalanceUpdated);
+        AndroidUtilities.cancelRunOnUIThread(rebuild);
         super.onFragmentDestroy();
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        rebuild();
         load();
     }
 
@@ -116,16 +128,26 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
         final ArrayList<ThemeDescription> list = new ArrayList<>();
         // called on every frame of the theme change animation
         list.add(new ThemeDescription(null, 0, null, null, null, () -> {
-            if (root != null && builtDark != null && builtDark != AutoBuyUi.dark()) build();
+            if (root == null || builtLook == AutoBuyUi.look()) return;
+            AndroidUtilities.cancelRunOnUIThread(rebuild);
+            AndroidUtilities.runOnUIThread(rebuild, 80);
         }, Theme.key_windowBackgroundGray));
         return list;
     }
 
+    /** Takes the colours of another theme or accent. */
+    private void rebuild() {
+        if (root == null || builtLook == AutoBuyUi.look()) return;
+        final int y = scroll.getScrollY();
+        build();
+        scroll.post(() -> scroll.scrollTo(0, y));
+    }
+
     private void build() {
         final Context context = root.getContext();
-        builtDark = AutoBuyUi.dark();
+        builtLook = AutoBuyUi.look();
         root.removeAllViews();
-        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        root.setBackgroundColor(AutoBuyUi.back());
 
         final LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -151,7 +173,7 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
 
         bar = new FrameLayout(context);
         barBackground = new View(context);
-        barBackground.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        barBackground.setBackgroundColor(AutoBuyUi.back());
         bar.addView(barBackground, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         barTitle = AutoBuyUi.text(context, 18, AutoBuyUi.ink(), true);
         barTitle.setText(tr("Автопокупка подарков", "Gift auto-buy"));
@@ -344,7 +366,7 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
         final FrameLayout head = new FrameLayout(context);
         final TextView title = AutoBuyUi.text(context, 15, AutoBuyUi.accent(), true), hint = AutoBuyUi.text(context, 13.5f, AutoBuyUi.gray(), false);
         title.setText(tr("Правила", "Rules"));
-        hint.setText(tr("Нажмите на синее, чтобы изменить", "Tap the blue to change"));
+        hint.setText(tr("Нажмите, чтобы изменить", "Tap to change"));
         head.addView(title, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM));
         head.addView(hint, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.BOTTOM));
         card.addView(head, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 18, 14, 18, 6));
@@ -619,7 +641,7 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-            final int tint = AutoBuyUi.dark() ? 0xFF173A5C : 0xFFCFE7FF;
+            final int tint = ColorUtils.blendARGB(AutoBuyUi.back(), AutoBuyUi.accent(), AutoBuyUi.dark() ? .3f : .17f);
             paint.setShader(new RadialGradient(w / 2f, h * .06f, Math.max(1, Math.max(w * .72f, h)), new int[]{tint, tint & 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
         }
 
@@ -629,10 +651,10 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    /** The main switch: blue while auto-buy is on. */
+    /** The main switch: filled while auto-buy is on. */
     private static class ToggleView extends FrameLayout {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.drawable.GradientDrawable blue = AutoBuyUi.blue(22), off = AutoBuyUi.round(AutoBuyUi.card(), 22);
+        private final android.graphics.drawable.GradientDrawable filled = AutoBuyUi.filled(22), off = AutoBuyUi.round(AutoBuyUi.card(), 22);
         private final TextView title, info;
         private Boolean on;
         private float progress;
@@ -676,8 +698,8 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
         }
 
         private void apply() {
-            title.setTextColor(ColorUtils.blendARGB(AutoBuyUi.ink(), 0xFFFFFFFF, progress));
-            info.setTextColor(ColorUtils.blendARGB(AutoBuyUi.gray(), 0xF2FFFFFF, progress));
+            title.setTextColor(ColorUtils.blendARGB(AutoBuyUi.ink(), AutoBuyUi.onFill(), progress));
+            info.setTextColor(ColorUtils.blendARGB(AutoBuyUi.gray(), ColorUtils.setAlphaComponent(AutoBuyUi.onFill(), 242), progress));
             invalidate();
         }
 
@@ -685,13 +707,13 @@ public class AutoBuyActivity extends BaseFragment implements NotificationCenter.
         protected void onDraw(Canvas canvas) {
             off.setBounds(0, 0, getWidth(), getHeight());
             off.draw(canvas);
-            blue.setBounds(0, 0, getWidth(), getHeight());
-            blue.setAlpha(Math.round(progress * 255));
-            blue.draw(canvas);
+            filled.setBounds(0, 0, getWidth(), getHeight());
+            filled.setAlpha(Math.round(progress * 255));
+            filled.draw(canvas);
             final float w = dpf2(50), h = dpf2(30), x = getWidth() - dpf2(18) - w, y = (getHeight() - h) / 2f;
-            paint.setColor(ColorUtils.blendARGB(AutoBuyUi.shade(AutoBuyUi.card(), .18f), 0xFFFFFFFF, progress));
+            paint.setColor(ColorUtils.blendARGB(AutoBuyUi.shade(AutoBuyUi.card(), .18f), AutoBuyUi.onFill(), progress));
             canvas.drawRoundRect(x, y, x + w, y + h, h / 2, h / 2, paint);
-            paint.setColor(ColorUtils.blendARGB(0xFFFFFFFF, 0xFF2391EC, progress));
+            paint.setColor(ColorUtils.blendARGB(0xFFFFFFFF, AutoBuyUi.fill(), progress));
             canvas.drawCircle(x + h / 2 + (w - h) * progress, y + h / 2, dpf2(11), paint);
         }
     }

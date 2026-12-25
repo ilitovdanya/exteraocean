@@ -106,8 +106,8 @@ class AutoBuySheet extends BottomSheet {
         return selected -> {
             for (int i = 0; i < chips.length; i++) {
                 final boolean on = values[i] == selected;
-                chips[i].setTextColor(on ? 0xFFFFFFFF : AutoBuyUi.ink());
-                chips[i].setBackground(AutoBuyUi.round(on ? AutoBuyUi.BLUE_1 : AutoBuyUi.shade(AutoBuyUi.sheet(), .055f), 14));
+                chips[i].setTextColor(on ? AutoBuyUi.onFill() : AutoBuyUi.ink());
+                chips[i].setBackground(AutoBuyUi.round(on ? AutoBuyUi.fill() : AutoBuyUi.shade(AutoBuyUi.sheet(), .055f), 14));
             }
         };
     }
@@ -332,10 +332,10 @@ class AutoBuySheet extends BottomSheet {
         top.setClipChildren(false);
         top.addView(new GiftBubbleView(context, result.gift.document, 150, 0).onSheet(), LayoutHelper.createFrame(GiftBubbleView.viewSize(150), GiftBubbleView.viewSize(150), Gravity.CENTER));
         if (result.count > 1) {
-            final TextView badge = AutoBuyUi.text(context, 17, 0xFFFFFFFF, true);
+            final TextView badge = AutoBuyUi.text(context, 17, AutoBuyUi.onFill(), true);
             badge.setText("×" + result.count);
             badge.setPadding(dp(11), dp(4), dp(11), dp(5));
-            final GradientDrawable background = AutoBuyUi.round(AutoBuyUi.BLUE_1, 16);
+            final GradientDrawable background = AutoBuyUi.round(AutoBuyUi.fill(), 16);
             background.setStroke(dp(3), AutoBuyUi.sheet());
             badge.setBackground(background);
             top.addView(badge, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 58, 60, 0, 0));
@@ -392,9 +392,9 @@ class AutoBuySheet extends BottomSheet {
             name = AutoBuyUi.text(context, 17, AutoBuyUi.ink(), true);
             name.setSingleLine();
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            badge = AutoBuyUi.text(context, 13, 0xFFFFFFFF, true);
+            badge = AutoBuyUi.text(context, 13, AutoBuyUi.onFill(), true);
             badge.setPadding(dp(7), dp(1.5f), dp(7), dp(2));
-            badge.setBackground(AutoBuyUi.round(0xFF239B57, 8));
+            badge.setBackground(AutoBuyUi.round(AutoBuyUi.fill(), 8));
             line.addView(name);
             line.addView(badge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 8, 0, 0, 0));
             info = AutoBuyUi.text(context, 14, AutoBuyUi.gray(), false);
@@ -467,10 +467,10 @@ class AutoBuySheet extends BottomSheet {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(AutoBuyUi.shade(AutoBuyUi.sheet(), .055f));
             canvas.drawCircle(c, c, c, paint);
-            paint.setColor(AutoBuyUi.GREEN);
+            paint.setColor(AutoBuyUi.fill());
             canvas.drawCircle(c, c, c - dpf2(2.5f), paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setColor(0xFFFFFFFF);
+            paint.setColor(AutoBuyUi.onFill());
             paint.setStrokeWidth(dpf2(2.1f));
             canvas.drawLines(new float[]{c - dpf2(4), c + dpf2(.3f), c - dpf2(1.1f), c + dpf2(3.1f), c - dpf2(1.1f), c + dpf2(3.1f), c + dpf2(4.2f), c - dpf2(2.8f)}, paint);
         }
@@ -535,10 +535,10 @@ class AutoBuySheet extends BottomSheet {
             final float pad = dpf2(16), y = getHeight() / 2f, x = pad + (getWidth() - pad * 2) * progress, h = dpf2(3.5f);
             paint.setColor(AutoBuyUi.shade(AutoBuyUi.sheet(), .13f));
             canvas.drawRoundRect(pad, y - h, getWidth() - pad, y + h, h, h, paint);
-            paint.setColor(AutoBuyUi.accent());
+            paint.setColor(AutoBuyUi.fill());
             canvas.drawRoundRect(pad, y - h, x, y + h, h, h, paint);
             canvas.drawCircle(x, y, dpf2(16), paint);
-            paint.setColor(0xFFFFFFFF);
+            paint.setColor(AutoBuyUi.onFill());
             canvas.drawCircle(x, y, dpf2(10), paint);
         }
     }

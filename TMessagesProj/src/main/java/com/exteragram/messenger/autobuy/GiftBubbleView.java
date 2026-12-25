@@ -33,7 +33,7 @@ class GiftBubbleView extends View {
             basePaint = new Paint(Paint.ANTI_ALIAS_FLAG), lightPaint = new Paint(Paint.ANTI_ALIAS_FLAG), edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int size;
     private final ObjectAnimator floating;
-    private int color = 0xFF4AA8F0;
+    private int color = AutoBuyUi.accent();
     private boolean colorReady;
     private int shaderColor;
     private boolean shaderDark;
@@ -111,7 +111,7 @@ class GiftBubbleView extends View {
             }
         }
         if (seen < 20) return 0;
-        if (sum / seen < .02) return 0xFF8FB4D8; // a gray or white gift
+        if (sum / seen < .02) return AutoBuyUi.accent(); // a gray or white gift
         Color.RGBToHSV((int) (r / sum), (int) (g / sum), (int) (b / sum), hsv);
         hsv[1] = Math.max(.5f, Math.min(.78f, hsv[1]));
         hsv[2] = Math.max(.82f, hsv[2]);

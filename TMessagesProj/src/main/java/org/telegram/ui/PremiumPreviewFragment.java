@@ -60,7 +60,6 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 
 import com.exteragram.messenger.autobuy.AutoBuyActivity;
-import com.exteragram.messenger.autobuy.AutoBuyCell;
 
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AndroidUtilities;
@@ -164,6 +163,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
     int rowCount;
     int paddingRow;
     int autoBuyRow;
+    private PremiumFeatureData autoBuyFeature;
     int featuresStartRow;
     int featuresEndRow;
     int moreHeaderRow;
@@ -551,6 +551,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         premiumFeatures.clear();
         morePremiumFeatures.clear();
         if (type == FEATURES_PREMIUM) {
+            autoBuyFeature = new PremiumFeatureData(-1, R.drawable.filled_gift_simple, applyNewSpan(AutoBuyActivity.rowTitle()), AutoBuyActivity.rowText());
             fillPremiumFeaturesList(premiumFeatures, currentAccount, false);
         } else {
             fillBusinessFeaturesList(premiumFeatures, currentAccount, false);
@@ -843,7 +844,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
             if (!getUserConfig().isClientActivated()) {
                 return;
             }
-            if (view instanceof AutoBuyCell) {
+            if (position == autoBuyRow) {
                 presentFragment(new AutoBuyActivity());
                 return;
             }
@@ -1409,6 +1410,11 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
 
     private void measureGradient(int w, int h) {
         int yOffset = 0;
+        if (autoBuyFeature != null) {
+            dummyCell.setData(autoBuyFeature, false);
+            dummyCell.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST));
+            yOffset += dummyCell.getMeasuredHeight();
+        }
         for (int i = 0; i < premiumFeatures.size(); i++) {
             dummyCell.setData(premiumFeatures.get(i), false);
             dummyCell.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST));
@@ -1524,8 +1530,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
             TYPE_SHADOW = 5,
             TYPE_BOTTOM_PADDING = 6,
             TYPE_HEADER = 7,
-            TYPE_CHECK = 8,
-            TYPE_AUTO_BUY = 9;
+            TYPE_CHECK = 8;
 
         @NonNull
         @Override
@@ -1598,9 +1603,6 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                 case TYPE_HEADER:
                     view = new HeaderCell(context);
                     break;
-                case TYPE_AUTO_BUY:
-                    view = new AutoBuyCell(context);
-                    break;
                 case TYPE_CHECK:
                     view = new TextCell(context, 23, false, true, resourceProvider);
                     break;
@@ -1611,7 +1613,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-            if (position >= featuresStartRow && position < featuresEndRow) {
+            if (position == autoBuyRow) {
+                ((PremiumFeatureCell) holder.itemView).setData(autoBuyFeature, true);
+            } else if (position >= featuresStartRow && position < featuresEndRow) {
                 ((PremiumFeatureCell) holder.itemView).setData(premiumFeatures.get(position - featuresStartRow), position != featuresEndRow - 1);
             } else if (position >= moreFeaturesStartRow && position < moreFeaturesEndRow) {
                 ((PremiumFeatureCell) holder.itemView).setData(morePremiumFeatures.get(position - moreFeaturesStartRow), position != moreFeaturesEndRow - 1);
@@ -1710,9 +1714,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         public int getItemViewType(int position) {
             if (position == paddingRow) {
                 return TYPE_PADDING;
-            } else if (position == autoBuyRow) {
-                return TYPE_AUTO_BUY;
-            } else if (position >= featuresStartRow && position < featuresEndRow || position >= moreFeaturesStartRow && position < moreFeaturesEndRow) {
+            } else if (position == autoBuyRow || position >= featuresStartRow && position < featuresEndRow || position >= moreFeaturesStartRow && position < moreFeaturesEndRow) {
                 return TYPE_FEATURE;
             } else if (position == helpUsRow) {
                 return TYPE_HELP_US;
@@ -1730,7 +1732,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            return holder.getItemViewType() == TYPE_FEATURE || holder.getItemViewType() == TYPE_CHECK || holder.getItemViewType() == TYPE_AUTO_BUY;
+            return holder.getItemViewType() == TYPE_FEATURE || holder.getItemViewType() == TYPE_CHECK;
         }
     }
 
